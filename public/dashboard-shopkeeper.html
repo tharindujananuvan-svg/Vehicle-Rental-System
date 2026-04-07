@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shopkeeper Dashboard – DriveEase</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/api.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">🚗</div>
+        <div><div class="logo-text">DriveEase</div><div class="logo-sub">Shopkeeper Panel</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-label">Operations</div>
+        <button class="nav-item active" data-nav="vehicles" onclick="showTab('vehicles')"><span class="nav-icon">🚗</span> Available Vehicles</button>
+        <button class="nav-item" data-nav="approvals" onclick="showTab('approvals')">
+          <span class="nav-icon">✅</span> Pending Approvals
+          <span id="pending-badge" style="display:none;background:var(--accent);color:white;border-radius:999px;padding:1px 7px;font-size:0.72rem;margin-left:auto"></span>
+        </button>
+        <button class="nav-item" data-nav="rentals" onclick="showTab('rentals')"><span class="nav-icon">📋</span> Active Rentals</button>
+        <button class="nav-item" data-nav="compose" onclick="showTab('compose')"><span class="nav-icon">✉️</span> Send Message</button>
+        <button class="nav-item" data-nav="sent" onclick="showTab('sent')"><span class="nav-icon">📤</span> Sent</button>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card" id="sidebar-user" onclick="logout()"></div>
+    </div>
+  </aside>
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">
+        <h2 id="page-title">Available Vehicles</h2>
+        <p id="page-sub">Shopkeeper Operations</p>
+      </div>
+      <div class="topbar-actions">
+        <div class="theme-toggle-wrap"><span class="theme-toggle-label">🌙</span><button class="theme-toggle" onclick="toggleTheme()"></button></div>
+        <a href="/profile.html" class="btn btn-ghost btn-sm">⚙️ Profile</a>
+        <button class="btn btn-ghost btn-sm" onclick="logout()">🚪 Logout</button>
+      </div>
+    </div>
+    <div class="page-content">
+      <div id="tab-vehicles" class="tab-panel active">
+        <div class="section-header">
+          <span class="section-title">🚗 Available Fleet</span>
+          <select class="form-control" style="max-width:160px" id="filter-type" onchange="loadAvailableVehicles()">
+            <option value="">All Types</option>
+            <option value="car">Car</option><option value="suv">SUV</option><option value="truck">Truck</option><option value="van">Van</option><option value="motorcycle">Motorcycle</option>
+          </select>
+        </div>
+        <div class="vehicle-grid" id="vehicle-grid"></div>
+      </div>
+      <div id="tab-approvals" class="tab-panel">
+        <div class="section-header">
+          <span class="section-title">✅ Pending Approvals</span>
+          <button class="btn btn-ghost btn-sm" onclick="loadPendingApprovals()">🔄 Refresh</button>
+        </div>
+        <div class="alert-info mb-2">ℹ️ <span>Luxury vehicles (⭐) require <strong>Manager approval</strong> — you cannot approve those directly.</span></div>
+        <div id="approvals-list"></div>
+      </div>
+      <div id="tab-rentals" class="tab-panel">
+        <div class="section-header"><span class="section-title">📋 Active Rentals</span></div>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Vehicle</th><th>Customer</th><th>Start</th><th>End</th><th>Days</th><th>Amount</th><th>Actions</th></tr></thead>
+            <tbody id="rentals-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="tab-compose" class="tab-panel">
+        <div class="section-header"><span class="section-title">✉️ Compose Message</span></div>
+        <div class="card" style="max-width:640px">
+          <form onsubmit="sendMessage(event)">
+            <div class="form-group"><label class="form-label">To Customer *</label><select class="form-control" id="msg-to" required><option value="">— Select Customer —</option></select></div>
+            <div class="form-group"><label class="form-label">Linked Rental</label><select class="form-control" id="msg-rental"><option value="">— None —</option></select></div>
+            <div class="form-group"><label class="form-label">Subject *</label><input type="text" class="form-control" id="msg-subject" required /></div>
+            <div class="form-group"><label class="form-label">Message *</label><textarea class="form-control" id="msg-body" rows="5" required></textarea></div>
+            <button type="submit" class="btn btn-primary" id="send-btn"><span id="send-spinner" class="spinner" style="display:none"></span>✉️ Send</button>
+          </form>
+        </div>
+      </div>
+      <div id="tab-sent" class="tab-panel">
+        <div class="section-header"><span class="section-title">📤 Sent Messages</span></div>
+        <div id="sent-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="modal-rent">
+  <div class="modal">
+    <div class="modal-header"><h3>🔑 Direct Rental</h3><button class="modal-close" onclick="closeModal('modal-rent')">✕</button></div>
+    <form onsubmit="submitRental(event)">
+      <input type="hidden" id="rent-vehicle-id" />
+      <div class="modal-body">
+        <div class="card-glass" style="margin-bottom:1.25rem;padding:1rem" id="rent-vehicle-info"></div>
+        <div class="form-group"><label class="form-label">Customer *</label><select class="form-control" id="rent-customer" required><option value="">— Select Customer —</option></select></div>
+        <div class="grid-2">
+          <div class="form-group"><label class="form-label">Start Date *</label><input type="date" class="form-control" id="rent-start" required /></div>
+          <div class="form-group"><label class="form-label">End Date *</label><input type="date" class="form-control" id="rent-end" required /></div>
+        </div>
+        <div class="form-group"><label class="form-label">Notes</label><textarea class="form-control" id="rent-notes" rows="2"></textarea></div>
+        <div id="rental-cost-preview" class="card-glass" style="display:none;padding:0.85rem">
+          <div style="display:flex;justify-content:space-between"><span class="text-sm text-muted">Estimated Total</span><span style="font-weight:800;color:var(--primary-light)" id="cost-preview">—</span></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-rent')">Cancel</button>
+        <button type="submit" class="btn btn-success">✅ Confirm Rental</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="modal-reject">
+  <div class="modal">
+    <div class="modal-header"><h3>✖ Reject Rental</h3><button class="modal-close" onclick="closeModal('modal-reject')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label class="form-label">Reason for rejection</label><textarea class="form-control" id="reject-reason" rows="3" placeholder="Explain why..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-reject')">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmReject()">Reject</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const currentUser = requireAuth('shopkeeper','admin');
+  if (!currentUser) throw new Error('no access');
+  renderUserCard(currentUser);
+  let customersCache = []; let currentVehiclePrice = 0; let rejectRentalId = null;
+
+  function showTab(tab) {
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    document.getElementById('tab-'+tab).classList.add('active');
+    document.querySelector(`[data-nav="${tab}"]`).classList.add('active');
+    const titles={vehicles:'Available Vehicles',approvals:'Pending Approvals',rentals:'Active Rentals',compose:'Send Message',sent:'Sent Messages'};
+    document.getElementById('page-title').textContent=titles[tab];
+    if(tab==='vehicles') loadAvailableVehicles();
+    if(tab==='approvals') loadPendingApprovals();
+    if(tab==='rentals') loadRentals();
+    if(tab==='compose') loadComposeData();
+    if(tab==='sent') loadSentMessages();
+  }
+
+  async function loadAvailableVehicles() {
+    const type=document.getElementById('filter-type').value;
+    try {
+      const {data}=await apiFetch('/vehicles/available'+(type?'?type='+type:''));
+      document.getElementById('vehicle-grid').innerHTML=data.length?data.map(v=>`
+        <div class="vehicle-card">
+          ${v.isLuxury?'<div class="luxury-ribbon">⭐ Luxury</div>':''}
+          ${v.imageUrl?`<img class="vehicle-card-img" src="${v.imageUrl}" alt="${v.name}" onerror="this.style.display='none'">`:''} 
+          <div class="vehicle-card-img-placeholder" style="${v.imageUrl?'display:none':''}">${vehicleIcon(v.type)}</div>
+          <div class="vehicle-card-body">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.5rem">
+              <div class="vehicle-card-name">${v.name}</div><span class="badge badge-available">Available</span>
+            </div>
+            <div class="vehicle-card-meta"><span>📅 ${v.year}</span><span>👥 ${v.seats} seats</span><span>⛽ ${v.fuel}</span></div>
+          </div>
+          <div class="vehicle-card-footer">
+            <div class="vehicle-price">${fmtMoney(v.pricePerDay)}<span>/day</span></div>
+            <button class="btn btn-primary btn-sm" onclick="openRentModal(${JSON.stringify(v).replace(/"/g,'&quot;')})">🔑 Rent</button>
+          </div>
+        </div>
+      `).join(''):'<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🚗</div><h3>No vehicles available</h3></div>';
+    } catch(e){showToast(e.message,'error');}
+  }
+
+  async function openRentModal(vehicle) {
+    document.getElementById('rent-vehicle-id').value=vehicle._id;
+    currentVehiclePrice=vehicle.pricePerDay;
+    document.getElementById('rent-vehicle-info').innerHTML=`<div style="display:flex;gap:1rem;align-items:center"><span style="font-size:2.5rem">${vehicleIcon(vehicle.type)}</span><div><div style="font-weight:700">${vehicle.name}</div><div style="font-size:0.8rem;color:var(--text-300)">${vehicle.plate}</div><div style="font-weight:700;color:var(--primary-light)">${fmtMoney(vehicle.pricePerDay)}/day</div></div></div>`;
+    const today=new Date().toISOString().split('T')[0];
+    const tomorrow=new Date(Date.now()+86400000).toISOString().split('T')[0];
+    document.getElementById('rent-start').value=today; document.getElementById('rent-end').value=tomorrow;
+    if(!customersCache.length){const{data}=await apiFetch('/users/customers');customersCache=data;}
+    const sel=document.getElementById('rent-customer');
+    sel.innerHTML='<option value="">— Select Customer —</option>'+customersCache.map(c=>`<option value="${c._id}">${c.name} (${c.email})</option>`).join('');
+    updateCostPreview(); openModal('modal-rent');
+  }
+
+  function updateCostPreview(){
+    const start=document.getElementById('rent-start').value;const end=document.getElementById('rent-end').value;
+    if(!start||!end)return;
+    const days=Math.max(1,Math.ceil((new Date(end)-new Date(start))/86400000));
+    const el=document.getElementById('rental-cost-preview');el.style.display='block';
+    document.getElementById('cost-preview').textContent=`${fmtMoney(days*currentVehiclePrice)} (${days} day${days>1?'s':''})`;
+  }
+  document.addEventListener('change',e=>{if(e.target.id==='rent-start'||e.target.id==='rent-end')updateCostPreview();});
+
+  async function submitRental(e){
+    e.preventDefault();
+    try{
+      await apiFetch('/rentals',{method:'POST',body:JSON.stringify({vehicleId:document.getElementById('rent-vehicle-id').value,customerId:document.getElementById('rent-customer').value,startDate:document.getElementById('rent-start').value,endDate:document.getElementById('rent-end').value,notes:document.getElementById('rent-notes').value})});
+      showToast('Rental created!','success');closeModal('modal-rent');loadAvailableVehicles();refreshPendingBadge();
+    }catch(err){showToast(err.message,'error');}
+  }
+
+  async function loadPendingApprovals(){
+    try{
+      const{data}=await apiFetch('/rentals/pending');
+      const badge=document.getElementById('pending-badge');badge.textContent=data.length;badge.style.display=data.length>0?'inline':'none';
+      document.getElementById('approvals-list').innerHTML=data.length?data.map(r=>`
+        <div class="card mb-2" style="margin-bottom:0.75rem; border-left: 4px solid var(--success);">
+          <div style="display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap">
+            <span style="font-size:2rem">${vehicleIcon(r.vehicle?.type||'car')}</span>
+            <div style="flex:1">
+              <div style="font-weight:700">${r.vehicle?.name||'—'} ${r.requiresManagerApproval?'<span class="badge badge-luxury">⭐ Luxury</span>':''}</div>
+              <div class="text-sm">👤 <strong>${r.customer?.name||'—'}</strong> (${r.customer?.email||''})</div>
+              <div class="text-sm">📅 ${fmtDate(r.startDate)} → ${fmtDate(r.endDate)} (${r.totalDays} days)</div>
+              <div class="text-sm">💳 Payment: <strong style="color:${r.paymentReceived?'var(--success)':'var(--warning)'}">${r.paymentReceived?'Verified by Accountant':'Awaiting Accountant'}</strong></div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-weight:800;color:var(--primary-light)">${fmtMoney(r.totalAmount)}</div>
+              <div style="display:flex;gap:6px;margin-top:8px;justify-content:flex-end">
+                ${r.requiresManagerApproval
+                  ?'<span class="text-xs text-danger" style="margin-top:6px;font-weight:700">Requires Manager</span>'
+                  :(r.paymentReceived
+                    ?`<button class="btn btn-success btn-sm" onclick="approveRental('${r._id}')">✅ Approve</button>`
+                    :`<button class="btn btn-ghost btn-sm" disabled title="Wait for Accountant">Awaiting Finance</button>`)
+                }
+                <button class="btn btn-danger btn-sm" onclick="openReject('${r._id}')">✖ Reject</button>
+              </div>
+            </div>
+          </div>
+        </div>`).join(''):'<div class="empty-state"><div class="empty-icon">✅</div><h3>No pending approvals</h3></div>';
+    }catch(e){showToast(e.message,'error');}
+  }
+
+  async function approveRental(id){
+    try{await apiFetch('/rentals/'+id+'/approve',{method:'PUT'});showToast('Approved!','success');loadPendingApprovals();}
+    catch(e){showToast(e.message,'error');}
+  }
+
+  function openReject(id){rejectRentalId=id;document.getElementById('reject-reason').value='';openModal('modal-reject');}
+  async function confirmReject(){
+    try{
+      await apiFetch('/rentals/'+rejectRentalId+'/reject',{method:'PUT',body:JSON.stringify({reason:document.getElementById('reject-reason').value||'Rejected by shopkeeper'})});
+      showToast('Rejected','info');closeModal('modal-reject');loadPendingApprovals();loadAvailableVehicles();
+    }catch(e){showToast(e.message,'error');}
+  }
+
+  async function loadRentals(){
+    try{
+      const{data}=await apiFetch('/rentals?status=active');
+      document.getElementById('rentals-tbody').innerHTML=data.length?data.map(r=>`
+        <tr><td><strong>${r.vehicle?.name||'—'}</strong><br><span class="text-xs text-muted">${r.vehicle?.plate||''}</span></td>
+        <td>${r.customer?.name||'—'}</td><td>${fmtDate(r.startDate)}</td><td>${fmtDate(r.endDate)}</td>
+        <td>${r.totalDays}</td><td class="fw-700">${fmtMoney(r.totalAmount)}</td>
+        <td><button class="btn btn-success btn-sm" onclick="returnVehicle('${r._id}')">↩ Return</button></td></tr>`).join('')
+        :'<tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-400)">No active rentals</td></tr>';
+    }catch(e){showToast(e.message,'error');}
+  }
+
+  async function returnVehicle(id){
+    if(!confirm('Mark as returned?'))return;
+    try{await apiFetch('/rentals/'+id+'/return',{method:'PUT'});showToast('Returned!','success');loadRentals();}
+    catch(e){showToast(e.message,'error');}
+  }
+
+  async function loadComposeData(){
+    if(!customersCache.length){const{data}=await apiFetch('/users/customers');customersCache=data;}
+    document.getElementById('msg-to').innerHTML='<option value="">— Select Customer —</option>'+customersCache.map(c=>`<option value="${c._id}">${c.name} (${c.email})</option>`).join('');
+    const{data:rentals}=await apiFetch('/rentals');
+    document.getElementById('msg-rental').innerHTML='<option value="">— None —</option>'+rentals.map(r=>`<option value="${r._id}">${r.vehicle?.name||'Vehicle'} → ${r.customer?.name||'Customer'}</option>`).join('');
+  }
+
+  async function sendMessage(e){
+    e.preventDefault();const btn=document.getElementById('send-btn');const spin=document.getElementById('send-spinner');
+    btn.disabled=true;spin.style.display='inline-block';
+    try{
+      await apiFetch('/messages',{method:'POST',body:JSON.stringify({toId:document.getElementById('msg-to').value,subject:document.getElementById('msg-subject').value,body:document.getElementById('msg-body').value,rentalId:document.getElementById('msg-rental').value||undefined})});
+      showToast('Sent!','success');e.target.reset();
+    }catch(err){showToast(err.message,'error');}finally{btn.disabled=false;spin.style.display='none';}
+  }
+
+  async function loadSentMessages(){
+    try{
+      const{data}=await apiFetch('/messages');
+      document.getElementById('sent-list').innerHTML=data.length?data.map(m=>`
+        <div class="message-item">
+          <div style="display:flex;justify-content:space-between"><div class="message-subject">${m.subject}</div><span class="text-xs text-muted">${fmtDate(m.createdAt)}</span></div>
+          <div class="message-meta">To: <strong>${m.to?.name||'?'}</strong></div>
+          <div class="message-preview">${m.body}</div>
+        </div>`).join(''):'<div class="empty-state"><div class="empty-icon">📤</div><h3>No messages</h3></div>';
+    }catch(e){showToast(e.message,'error');}
+  }
+
+  async function refreshPendingBadge(){
+    try{const{count}=await apiFetch('/rentals/pending');const badge=document.getElementById('pending-badge');badge.textContent=count;badge.style.display=count>0?'inline':'none';}catch(e){}
+  }
+
+  loadAvailableVehicles();refreshPendingBadge();
+</script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accountant Dashboard – DriveEase</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/api.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">🚗</div>
+        <div><div class="logo-text">DriveEase</div><div class="logo-sub">Accountant Panel</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-label">Finance Queue</div>
+        <button class="nav-item active" data-nav="payments" onclick="showTab('payments')">
+          <span class="nav-icon">💳</span> Pending Payments
+          <span id="pay-badge" style="display:none;background:var(--accent);color:white;border-radius:999px;padding:1px 7px;font-size:0.72rem;margin-left:auto"></span>
+        </button>
+        <button class="nav-item" data-nav="refunds" onclick="showTab('refunds')">
+          <span class="nav-icon">💸</span> Pending Refunds
+          <span id="ref-badge" style="display:none;background:var(--accent);color:white;border-radius:999px;padding:1px 7px;font-size:0.72rem;margin-left:auto"></span>
+        </button>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card" id="sidebar-user" onclick="logout()"></div>
+    </div>
+  </aside>
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">
+        <h2 id="page-title">Pending Payments</h2>
+        <p id="page-sub">Finance Operations</p>
+      </div>
+      <div class="topbar-actions">
+        <div class="theme-toggle-wrap"><span class="theme-toggle-label">🌙</span><button class="theme-toggle" onclick="toggleTheme()"></button></div>
+        <a href="/profile.html" class="btn btn-ghost btn-sm">⚙️ Profile</a>
+        <button class="btn btn-ghost btn-sm" onclick="logout()">🚪 Logout</button>
+      </div>
+    </div>
+    <div class="page-content">
+
+      <!-- PENDING PAYMENTS -->
+      <div id="tab-payments" class="tab-panel active">
+        <div class="section-header">
+          <span class="section-title">💳 Pending Customer Payments</span>
+          <button class="btn btn-ghost btn-sm" onclick="loadData()">🔄 Refresh</button>
+        </div>
+        <div class="alert-info mb-2">ℹ️ <span>Verify bank transfers for these records. Click "Confirm Receipt" once the funds are safely in the bank account to unlock it for Manager approval.</span></div>
+        <div id="payments-list"></div>
+      </div>
+
+      <!-- PENDING REFUNDS -->
+      <div id="tab-refunds" class="tab-panel">
+        <div class="section-header">
+          <span class="section-title">💸 Manager-Approved Refunds</span>
+          <button class="btn btn-ghost btn-sm" onclick="loadData()">🔄 Refresh</button>
+        </div>
+        <div id="refund-alert" style="display:none;" class="alert-warning mb-2" style="background:rgba(239,68,68,0.1);border-color:rgba(239,68,68,0.3);color:#fca5a5;">
+          ⚠️ <span>These refunds have been approved by the Manager. Please initiate the manual bank transfer to the customer, then click "Mark as Refunded".</span>
+        </div>
+        <div id="refunds-list"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  const currentUser = requireAuth('accountant', 'admin');
+  if(!currentUser) throw new Error('no access');
+  renderUserCard(currentUser);
+
+  function showTab(tab){
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    document.getElementById('tab-'+tab).classList.add('active');
+    document.querySelector(`[data-nav="${tab}"]`).classList.add('active');
+    const titles={payments:'Pending Payments',refunds:'Pending Refunds'};
+    document.getElementById('page-title').textContent=titles[tab];
+  }
+
+  async function loadData(){
+    try{
+      const{data}=await apiFetch('/rentals/pending'); // Accountant gets both pending_accountant (status/refundStatus)
+      const pays = data.filter(r => r.status === 'pending_accountant');
+      const refs = data.filter(r => r.refundStatus === 'pending_accountant');
+      
+      const pBadge=document.getElementById('pay-badge');pBadge.textContent=pays.length;pBadge.style.display=pays.length?'inline':'none';
+      const rBadge=document.getElementById('ref-badge');rBadge.textContent=refs.length;rBadge.style.display=refs.length?'inline':'none';
+      // Show/hide refund alert based on whether there are pending refunds
+      document.getElementById('refund-alert').style.display=refs.length?'':'none';
+
+      // Render Payments
+      document.getElementById('payments-list').innerHTML=pays.length?pays.map(r=>`
+        <div class="card mb-2" style="border-left: 4px solid var(--info)">
+          <div style="display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap">
+            <span style="font-size:2rem">${vehicleIcon(r.vehicle?.type||'car')}</span>
+            <div style="flex:1">
+              <div style="font-weight:700">${r.vehicle?.name||'—'} (Ref: ${r._id.slice(-8).toUpperCase()})</div>
+              <div class="text-sm">👤 <strong>${r.customer?.name||'—'}</strong> (${r.customer?.email||''})</div>
+              <div class="text-sm">Paid At: ${r.paymentConfirmedAt?fmtDate(r.paymentConfirmedAt):'?'}</div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-weight:800;color:var(--primary-light);font-size:1.3rem">${fmtMoney(r.totalAmount)}</div>
+              <button class="btn btn-primary btn-sm mt-1" onclick="confirmPayment('${r._id}')">✅ Confirm Receipt</button>
+            </div>
+          </div>
+        </div>`).join(''):'<div class="empty-state"><h3>No pending payments</h3></div>';
+
+      // Render Refunds
+      document.getElementById('refunds-list').innerHTML=refs.length?refs.map(r=>`
+        <div class="card mb-2" style="border-left: 4px solid var(--danger)">
+          <div style="display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap">
+            <span style="font-size:2rem">${vehicleIcon(r.vehicle?.type||'car')}</span>
+            <div style="flex:1">
+              <div style="font-weight:700">Refund for ${r.vehicle?.name||'—'} (Ref: ${r._id.slice(-8).toUpperCase()})</div>
+              <div class="text-sm">👤 <strong>${r.customer?.name||'—'}</strong> (${r.customer?.email||''})</div>
+              
+              <div style="background:rgba(255,255,255,0.05);padding:10px;border-radius:4px;margin-top:10px;font-size:0.85rem">
+                <div style="margin-bottom:4px;font-weight:700;color:var(--text-200)">Customer Bank Details</div>
+                ${r.customerBankDetails ? `
+                  <div>Name: <span style="color:#fff">${r.customerBankDetails.accountName||'—'}</span></div>
+                  <div>Account: <span style="color:#fff">${r.customerBankDetails.accountNumber||'—'}</span></div>
+                  <div>Bank: <span style="color:#fff">${r.customerBankDetails.bankName||'—'} - ${r.customerBankDetails.branch||''}</span></div>
+                  <div>IFSC: <span style="color:#fff">${r.customerBankDetails.ifscCode||'—'}</span></div>
+                  <div>UPI: <span style="color:#fff">${r.customerBankDetails.upiId||'—'}</span></div>
+                ` : '<span style="color:var(--warning)">No bank details provided</span>'}
+              </div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-weight:800;color:var(--danger);font-size:1.3rem">${fmtMoney(r.refundAmount)}</div>
+              <button class="btn btn-danger btn-sm mt-2" onclick="processRefund('${r._id}')">💸 Mark as Refunded</button>
+            </div>
+          </div>
+        </div>`).join(''):'<div class="empty-state"><h3>No pending refunds</h3></div>';
+
+    }catch(e){showToast(e.message,'error');}
+  }
+
+  async function confirmPayment(id){
+    if(!confirm('Record this payment as safely received?')) return;
+    try{await apiFetch('/rentals/'+id+'/confirm-payment',{method:'PUT'});showToast('Payment confirmed!','success');loadData();}
+    catch(e){showToast(e.message,'error');}
+  }
+
+  async function processRefund(id){
+    if(!confirm('Have you completed the bank transfer? Mark as refunded?')) return;
+    try{await apiFetch('/rentals/'+id+'/process-refund',{method:'PUT'});showToast('Refund processed!','success');loadData();}
+    catch(e){showToast(e.message,'error');}
+  }
+
+  loadData();
+</script>
+</body>
+</html>

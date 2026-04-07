@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DriveEase – Sign In / Register</title>
+    <meta name="description" content="Login or register to the DriveEase Vehicle Rental Management System" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <script src="/js/api.js" defer></script>
+  </head>
+  <style>
+    body { margin: 0; }
+    .auth-fullscreen-layout {
+      min-height: 100vh;
+      width: 100vw;
+      background: url('/images/4k-car-pictures-g6a4f0e15hkua5oa.jpg') center/cover no-repeat fixed;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      position: relative;
+    }
+
+    .auth-fullscreen-layout::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+      transition: background 0.3s;
+    }
+    body.light-mode .auth-fullscreen-layout::before {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .auth-card {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+
+    /* Only one form visible at a time */
+    .auth-form { display: none; }
+    .auth-form.active { display: block; }
+
+    /* Field error highlight */
+    .form-control.field-error {
+      border-color: var(--danger, #ef4444) !important;
+    }
+    .field-error-msg {
+      color: #fca5a5;
+      font-size: 0.78rem;
+      margin-top: 3px;
+      display: none;
+    }
+    .field-error-msg.visible { display: block; }
+
+    #panel-forgot { animation: fadeSlideIn 0.25s ease; }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    #forgot-hint { animation: fadeSlideIn 0.3s ease; }
+
+    .theme-toggle {
+      width: 40px;
+      height: 20px;
+      background: var(--bg-700);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      cursor: pointer;
+      position: relative;
+      transition: var(--transition);
+    }
+    .theme-toggle::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      background: var(--text-400);
+      border-radius: 50%;
+      transition: var(--transition);
+    }
+    body.light-mode .theme-toggle::after { left: 22px; }
+  </style>
+  <body>
+    <div class="auth-fullscreen-layout">
+      <!-- Theme Toggle -->
+      <div style="position:absolute;top:1.5rem;right:1.5rem;z-index:200;display:flex;align-items:center;gap:8px">
+        <span class="theme-toggle-label" style="font-size:0.8rem;color:var(--text-400)">🌙</span>
+        <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme"></button>
+      </div>
+
+      <div class="auth-card">
+        <!-- Logo -->
+        <div class="auth-logo">
+          <div class="logo-icon">🚗</div>
+          <h1>DriveEase</h1>
+          <p>Premium Vehicle Rental Management</p>
+        </div>
+
+        <!-- Tabs -->
+        <div class="auth-tabs" id="auth-tabs">
+          <button class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Sign In</button>
+          <button class="auth-tab"         id="tab-register" onclick="switchAuthTab('register')">Register</button>
+        </div>
+
+        <!-- ═══ SIGN IN FORM ═══ -->
+        <form class="auth-form active" id="form-login" onsubmit="handleLogin(event)">
+          <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input type="email" id="login-email" class="form-control" placeholder="you@example.com" required />
+            <div class="field-error-msg" id="err-login-email">Please enter a valid email address.</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input type="password" id="login-password" class="form-control" placeholder="••••••••" required />
+          </div>
+          <button type="submit" class="btn btn-primary w-100 btn-lg" id="login-btn">
+            <span id="login-spinner" class="spinner" style="display:none"></span>
+            Sign In
+          </button>
+
+          <!-- Hidden until first login failure -->
+          <div id="forgot-hint" style="text-align:center;margin-top:0.85rem;display:none;">
+            <button type="button" onclick="showForgotPanel()"
+              style="background:none;border:none;color:var(--primary-light);font-size:0.85rem;cursor:pointer;text-decoration:underline;font-family:inherit;padding:0;">
+              Forgot your password?
+            </button>
+          </div>
+        </form>
+
+        <!-- ═══ FORGOT PASSWORD PANEL (hidden by default) ═══ -->
+        <div id="panel-forgot" style="display:none;">
+          <div style="text-align:center;margin-bottom:1.25rem;">
+            <div style="font-size:2.2rem;margin-bottom:0.5rem;">🔐</div>
+            <h2 style="margin:0;font-size:1.2rem;color:var(--text-100);">Reset Password</h2>
+            <p style="margin:0.5rem 0 0;font-size:0.85rem;color:var(--text-400);">Enter your registered email and we'll send you a secure reset link (valid for 1 hour).</p>
+          </div>
+          <form id="form-forgot" onsubmit="handleForgotPassword(event)">
+            <div class="form-group">
+              <label class="form-label">Email Address</label>
+              <input type="email" id="forgot-email" class="form-control" placeholder="you@example.com" required />
+            </div>
+            <button type="submit" class="btn btn-primary w-100 btn-lg" id="forgot-btn">
+              <span id="forgot-spinner" class="spinner" style="display:none"></span>
+              Send Reset Link
+            </button>
+          </form>
+          <div id="forgot-success" style="display:none;text-align:center;padding:1rem;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3);border-radius:var(--radius);margin-top:1rem;">
+            <div style="font-size:1.5rem;">✅</div>
+            <p style="margin:0.5rem 0 0;font-size:0.9rem;color:var(--text-200);">Check your inbox! A reset link has been sent.</p>
+          </div>
+          <div style="text-align:center;margin-top:1rem;">
+            <button type="button" onclick="hideForgotPanel()"
+              style="background:none;border:none;color:var(--text-400);font-size:0.85rem;cursor:pointer;font-family:inherit;">
+              ← Back to Sign In
+            </button>
+          </div>
+        </div>
+
+        <!-- ═══ REGISTER FORM ═══ -->
+        <form class="auth-form" id="form-register" onsubmit="handleRegister(event)" novalidate>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">Full Name *</label>
+              <input type="text" id="reg-name" class="form-control" placeholder="John Doe" />
+              <div class="field-error-msg" id="err-reg-name">Full name is required.</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Phone (10 digits) *</label>
+              <input type="tel" id="reg-phone" class="form-control" placeholder="9876543210" maxlength="10" />
+              <div class="field-error-msg" id="err-reg-phone">Enter a valid 10-digit phone number.</div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email Address *</label>
+            <input type="email" id="reg-email" class="form-control" placeholder="you@example.com" />
+            <div class="field-error-msg" id="err-reg-email">Enter a valid email address (must include @).</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password *</label>
+            <input type="password" id="reg-password" class="form-control" placeholder="Min 6 characters" />
+            <div class="field-error-msg" id="err-reg-password">Password must be at least 6 characters.</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Confirm Password *</label>
+            <input type="password" id="reg-confirm" class="form-control" placeholder="Re-enter password" />
+            <div class="field-error-msg" id="err-reg-confirm">Passwords do not match.</div>
+          </div>
+          <button type="submit" class="btn btn-primary w-100 btn-lg" id="reg-btn">
+            <span id="reg-spinner" class="spinner" style="display:none"></span>
+            Create Account
+          </button>
+          <p style="font-size:0.8rem;color:var(--text-400);text-align:center;margin-top:1rem;">
+            New accounts are registered as <strong style="color:var(--primary-light)">customers</strong>. Contact admin to change role.
+          </p>
+        </form>
+      </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+      // Redirect if already logged in
+      (function () {
+        const user = getUser();
+        const token = getToken();
+        if (user && token) window.location.href = getDashboardUrl(user.role);
+      })();
+
+      // ── Tab Switching ──────────────────────────────────────────────
+      function switchAuthTab(tab) {
+        hideForgotPanel(true);
+        document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+        document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+        document.getElementById('form-login').classList.toggle('active', tab === 'login');
+        document.getElementById('form-register').classList.toggle('active', tab === 'register');
+        // Clear validation on switch
+        clearErrors();
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        const mode = localStorage.getItem('auth_mode');
+        if (mode === 'register') {
+          switchAuthTab('register');
+          localStorage.removeItem('auth_mode');
+        }
+      });
+
+      // ── Field Validation Helpers ───────────────────────────────────
+      function setFieldError(inputId, errId, show) {
+        const input = document.getElementById(inputId);
+        const err   = document.getElementById(errId);
+        if (show) {
+          input.classList.add('field-error');
+          err.classList.add('visible');
+        } else {
+          input.classList.remove('field-error');
+          err.classList.remove('visible');
+        }
+        return !show;
+      }
+
+      function clearErrors() {
+        document.querySelectorAll('.form-control').forEach(el => el.classList.remove('field-error'));
+        document.querySelectorAll('.field-error-msg').forEach(el => el.classList.remove('visible'));
+      }
+
+      function isValidEmail(email) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+      }
+
+      function isValidPhone(phone) {
+        return /^\d{10}$/.test(phone.trim());
+      }
+
+      // ── Forgot Password Panel ──────────────────────────────────────
+      function showForgotPanel() {
+        document.getElementById('form-login').style.display = 'none';
+        document.getElementById('forgot-hint').style.display = 'none';
+        document.getElementById('auth-tabs').style.display = 'none';
+        document.getElementById('panel-forgot').style.display = 'block';
+        document.getElementById('forgot-success').style.display = 'none';
+        document.getElementById('form-forgot').style.display = 'block';
+        const loginEmail = document.getElementById('login-email').value.trim();
+        if (loginEmail) document.getElementById('forgot-email').value = loginEmail;
+      }
+
+      function hideForgotPanel(resetHint) {
+        document.getElementById('form-login').style.display = '';
+        document.getElementById('form-login').classList.add('active');
+        document.getElementById('auth-tabs').style.display = '';
+        document.getElementById('panel-forgot').style.display = 'none';
+        if (resetHint) document.getElementById('forgot-hint').style.display = 'none';
+      }
+
+      async function handleForgotPassword(e) {
+        e.preventDefault();
+        const btn     = document.getElementById('forgot-btn');
+        const spinner = document.getElementById('forgot-spinner');
+        btn.disabled = true; spinner.style.display = 'inline-block';
+        try {
+          await apiFetch('/auth/forgot-password', {
+            method: 'POST',
+            body: JSON.stringify({ email: document.getElementById('forgot-email').value.trim() }),
+          });
+          document.getElementById('form-forgot').style.display = 'none';
+          document.getElementById('forgot-success').style.display = 'block';
+        } catch (err) {
+          showToast(err.message || 'Failed to send reset link. Please try again.', 'error');
+        } finally {
+          btn.disabled = false; spinner.style.display = 'none';
+        }
+      }
+
+      // ── Sign In ────────────────────────────────────────────────────
+      async function handleLogin(e) {
+        e.preventDefault();
+        const email = document.getElementById('login-email').value.trim();
+        // Basic email validation
+        let valid = true;
+        valid &= setFieldError('login-email', 'err-login-email', !isValidEmail(email));
+
+        if (!valid) return;
+
+        const btn     = document.getElementById('login-btn');
+        const spinner = document.getElementById('login-spinner');
+        btn.disabled = true; spinner.style.display = 'inline-block';
+        try {
+          const data = await apiFetch('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({
+              email,
+              password: document.getElementById('login-password').value,
+            }),
+          });
+          setAuth(data.token, data.user);
+          showToast(`Welcome back, ${data.user.name}!`, 'success');
+          setTimeout(() => { window.location.href = getDashboardUrl(data.user.role); }, 600);
+        } catch (err) {
+          showToast(err.message, 'error');
+          document.getElementById('forgot-hint').style.display = 'block';
+        } finally {
+          btn.disabled = false; spinner.style.display = 'none';
+        }
+      }
+
+      // ── Register ───────────────────────────────────────────────────
+      async function handleRegister(e) {
+        e.preventDefault();
+        clearErrors();
+
+        const name     = document.getElementById('reg-name').value.trim();
+        const phone    = document.getElementById('reg-phone').value.trim();
+        const email    = document.getElementById('reg-email').value.trim();
+        const password = document.getElementById('reg-password').value;
+        const confirm  = document.getElementById('reg-confirm').value;
+
+        let valid = true;
+        valid &= setFieldError('reg-name',     'err-reg-name',     name.length < 2);
+        valid &= setFieldError('reg-phone',    'err-reg-phone',    !isValidPhone(phone));
+        valid &= setFieldError('reg-email',    'err-reg-email',    !isValidEmail(email));
+        valid &= setFieldError('reg-password', 'err-reg-password', password.length < 6);
+        valid &= setFieldError('reg-confirm',  'err-reg-confirm',  password !== confirm);
+
+        if (!valid) return;
+
+        const btn     = document.getElementById('reg-btn');
+        const spinner = document.getElementById('reg-spinner');
+        btn.disabled = true; spinner.style.display = 'inline-block';
+        try {
+          const data = await apiFetch('/auth/register', {
+            method: 'POST',
+            body: JSON.stringify({ name, email, password, phone }),
+          });
+          setAuth(data.token, data.user);
+          showToast('Account created successfully!', 'success');
+          setTimeout(() => { window.location.href = getDashboardUrl(data.user.role); }, 600);
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          btn.disabled = false; spinner.style.display = 'none';
+        }
+      }
+
+      // Live confirm-password match indicator
+      document.addEventListener('DOMContentLoaded', () => {
+        const pwd  = document.getElementById('reg-password');
+        const conf = document.getElementById('reg-confirm');
+        function checkMatch() {
+          if (!conf.value) return;
+          setFieldError('reg-confirm', 'err-reg-confirm', pwd.value !== conf.value);
+        }
+        pwd.addEventListener('input', checkMatch);
+        conf.addEventListener('input', checkMatch);
+      });
+    </script>
+  </body>
+</html>

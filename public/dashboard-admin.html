@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard – DriveEase</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/api.js"></script>
+</head>
+<body>
+<div class="layout">
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">🚗</div>
+        <div>
+          <div class="logo-text">DriveEase</div>
+          <div class="logo-sub">Admin Panel</div>
+        </div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-label">Overview</div>
+        <button class="nav-item active" data-nav="overview" onclick="showTab('overview')">
+          <span class="nav-icon">📊</span> Dashboard
+        </button>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-label">Management</div>
+        <button class="nav-item" data-nav="users" onclick="showTab('users')">
+          <span class="nav-icon">👥</span> Users
+        </button>
+        <button class="nav-item" data-nav="vehicles" onclick="showTab('vehicles')">
+          <span class="nav-icon">🚗</span> Vehicles
+        </button>
+        <button class="nav-item" data-nav="rentals" onclick="showTab('rentals')">
+          <span class="nav-icon">📋</span> Rentals
+        </button>
+        <button class="nav-item" data-nav="messages" onclick="showTab('messages')">
+          <span class="nav-icon">💬</span> Messages
+        </button>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-label">Settings</div>
+        <button class="nav-item" data-nav="settings" onclick="showTab('settings')"><span class="nav-icon">⚙️</span> Payment Settings</button>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card" id="sidebar-user" onclick="logout()"></div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">
+        <h2 id="page-title">Dashboard Overview</h2>
+        <p id="page-sub">Welcome back, Admin</p>
+      </div>
+      <div class="topbar-actions">
+        <div class="theme-toggle-wrap"><span class="theme-toggle-label">🌙</span><button class="theme-toggle" onclick="toggleTheme()"></button></div>
+        <button class="btn btn-ghost btn-sm" onclick="logout()">🚪 Logout</button>
+      </div>
+    </div>
+
+    <div class="page-content">
+
+      <!-- OVERVIEW TAB -->
+      <div id="tab-overview" class="tab-panel active">
+        <div class="stats-grid" id="stats-grid"></div>
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:1rem">🚗 Recent Vehicles</h3>
+            <div id="recent-vehicles"></div>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:1rem">📋 Recent Rentals</h3>
+            <div id="recent-rentals-ov"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- USERS TAB -->
+      <div id="tab-users" class="tab-panel">
+        <div class="section-header">
+          <span class="section-title">👥 Manage Users</span>
+          <button class="btn btn-primary btn-sm" onclick="openModal('modal-add-user')">+ Add User</button>
+        </div>
+        <div class="filter-bar">
+          <select class="form-control" id="filter-user-role" onchange="loadUsers()">
+            <option value="">All Roles</option>
+            <option value="admin">Admin</option>
+            <option value="manager">Manager</option>
+            <option value="shopkeeper">Shopkeeper</option>
+            <option value="customer">Customer</option>
+          </select>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr>
+              <th>Name</th><th>Email</th><th>Role</th><th>Phone</th><th>Status</th><th>Created</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VEHICLES TAB -->
+      <div id="tab-vehicles" class="tab-panel">
+        <div class="section-header">
+          <span class="section-title">🚗 Manage Vehicles</span>
+          <button class="btn btn-primary btn-sm" onclick="openModal('modal-add-vehicle')">+ Add Vehicle</button>
+        </div>
+        <div class="filter-bar">
+          <select class="form-control" id="filter-v-status" onchange="loadVehicles()">
+            <option value="">All Status</option>
+            <option value="available">Available</option>
+            <option value="rented">Rented</option>
+            <option value="maintenance">Maintenance</option>
+          </select>
+          <select class="form-control" id="filter-v-type" onchange="loadVehicles()">
+            <option value="">All Types</option>
+            <option value="car">Car</option>
+            <option value="suv">SUV</option>
+            <option value="truck">Truck</option>
+            <option value="van">Van</option>
+            <option value="motorcycle">Motorcycle</option>
+            <option value="bus">Bus</option>
+          </select>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr>
+              <th>Vehicle</th><th>Type</th><th>Plate</th><th>Price/Day</th><th>Status</th><th>Year</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="vehicles-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- RENTALS TAB -->
+      <div id="tab-rentals" class="tab-panel">
+        <div class="section-header">
+          <span class="section-title">📋 All Rentals</span>
+          <select class="form-control" style="max-width:160px" id="filter-r-status" onchange="loadRentals()">
+            <option value="">All Status</option>
+            <option value="active">Active</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr>
+              <th>Vehicle</th><th>Customer</th><th>Shopkeeper</th><th>Dates</th><th>Amount</th><th>Status</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="rentals-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- MESSAGES TAB -->
+      <div id="tab-messages" class="tab-panel">
+        <div class="section-header">
+          <span class="section-title">💬 All Messages</span>
+        </div>
+        <div id="messages-list"></div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div id="tab-settings" class="tab-panel">
+        <div class="section-header"><span class="section-title">⚙️ Payment Settings</span></div>
+        <div class="card" style="max-width:640px">
+          <form onsubmit="saveSettings(event)">
+            <div class="grid-2">
+              <div class="form-group"><label class="form-label">Account Name</label><input type="text" class="form-control" id="s-acct-name" /></div>
+              <div class="form-group"><label class="form-label">Account Number</label><input type="text" class="form-control" id="s-acct-num" /></div>
+              <div class="form-group"><label class="form-label">Bank Name</label><input type="text" class="form-control" id="s-bank" /></div>
+              <div class="form-group"><label class="form-label">Branch</label><input type="text" class="form-control" id="s-branch" /></div>
+              <div class="form-group"><label class="form-label">IFSC Code</label><input type="text" class="form-control" id="s-ifsc" /></div>
+              <div class="form-group"><label class="form-label">UPI ID</label><input type="text" class="form-control" id="s-upi" /></div>
+            </div>
+            <div class="form-group"><label class="form-label">Payment Notes</label><textarea class="form-control" id="s-notes" rows="2"></textarea></div>
+            <div class="form-group"><label class="form-label">Luxury Threshold ($/day)</label><input type="number" class="form-control" id="s-luxury" /></div>
+            <button type="submit" class="btn btn-primary">💾 Save Settings</button>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ─── Modals ─── -->
+
+<!-- Add User -->
+<div class="modal-overlay hidden" id="modal-add-user">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add New User</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-user')">✕</button>
+    </div>
+    <form onsubmit="submitAddUser(event)">
+      <div class="modal-body">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Full Name *</label>
+            <input type="text" class="form-control" id="au-name" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input type="tel" class="form-control" id="au-phone" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email *</label>
+          <input type="email" class="form-control" id="au-email" required />
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Password *</label>
+            <input type="password" class="form-control" id="au-password" required minlength="6" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Role *</label>
+            <select class="form-control" id="au-role" required>
+              <option value="customer">Customer</option>
+              <option value="accountant">Accountant</option>
+              <option value="shopkeeper">Shopkeeper</option>
+              <option value="manager">Manager</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-add-user')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create User</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit User -->
+<div class="modal-overlay hidden" id="modal-edit-user">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Edit User</h3>
+      <button class="modal-close" onclick="closeModal('modal-edit-user')">✕</button>
+    </div>
+    <form onsubmit="submitEditUser(event)">
+      <input type="hidden" id="eu-id" />
+      <div class="modal-body">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Full Name *</label>
+            <input type="text" class="form-control" id="eu-name" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input type="tel" class="form-control" id="eu-phone" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email *</label>
+          <input type="email" class="form-control" id="eu-email" required />
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Role *</label>
+            <select class="form-control" id="eu-role" required>
+              <option value="customer">Customer</option>
+              <option value="accountant">Accountant</option>
+              <option value="shopkeeper">Shopkeeper</option>
+              <option value="manager">Manager</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status</label>
+            <select class="form-control" id="eu-active">
+              <option value="true">Active</option>
+              <option value="false">Inactive</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-edit-user')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Vehicle -->
+<div class="modal-overlay hidden" id="modal-add-vehicle">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add New Vehicle</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-vehicle')">✕</button>
+    </div>
+    <form onsubmit="submitAddVehicle(event)">
+      <div class="modal-body">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Display Name *</label>
+            <input type="text" class="form-control" id="av-name" required placeholder="Toyota Camry 2023" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Type *</label>
+            <select class="form-control" id="av-type" required>
+              <option value="car">Car</option>
+              <option value="suv">SUV</option>
+              <option value="truck">Truck</option>
+              <option value="van">Van</option>
+              <option value="motorcycle">Motorcycle</option>
+              <option value="bus">Bus</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Brand *</label>
+            <input type="text" class="form-control" id="av-brand" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Model *</label>
+            <input type="text" class="form-control" id="av-model" required />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Year *</label>
+            <input type="number" class="form-control" id="av-year" required min="1990" max="2030" placeholder="2023" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Plate Number *</label>
+            <input type="text" class="form-control" id="av-plate" required placeholder="ABC-1234" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Price / Day ($) *</label>
+            <input type="number" class="form-control" id="av-price" required min="1" placeholder="85" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Color</label>
+            <input type="text" class="form-control" id="av-color" placeholder="White" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Seats</label>
+            <input type="number" class="form-control" id="av-seats" min="1" max="60" value="5" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Fuel Type</label>
+            <select class="form-control" id="av-fuel">
+              <option value="petrol">Petrol</option>
+              <option value="diesel">Diesel</option>
+              <option value="electric">Electric</option>
+              <option value="hybrid">Hybrid</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Transmission</label>
+            <select class="form-control" id="av-trans">
+              <option value="manual">Manual</option>
+              <option value="automatic">Automatic</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status</label>
+            <select class="form-control" id="av-status">
+              <option value="available">Available</option>
+              <option value="maintenance">Maintenance</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Image URL</label>
+          <input type="url" class="form-control" id="av-image" placeholder="https://..." />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea class="form-control" id="av-desc" rows="2"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-add-vehicle')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Vehicle</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Vehicle -->
+<div class="modal-overlay hidden" id="modal-edit-vehicle">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Edit Vehicle</h3>
+      <button class="modal-close" onclick="closeModal('modal-edit-vehicle')">✕</button>
+    </div>
+    <form onsubmit="submitEditVehicle(event)">
+      <input type="hidden" id="ev-id" />
+      <div class="modal-body">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Display Name *</label>
+            <input type="text" class="form-control" id="ev-name" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Type *</label>
+            <select class="form-control" id="ev-type" required>
+              <option value="car">Car</option>
+              <option value="suv">SUV</option>
+              <option value="truck">Truck</option>
+              <option value="van">Van</option>
+              <option value="motorcycle">Motorcycle</option>
+              <option value="bus">Bus</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Brand *</label>
+            <input type="text" class="form-control" id="ev-brand" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Model *</label>
+            <input type="text" class="form-control" id="ev-model" required />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Year *</label>
+            <input type="number" class="form-control" id="ev-year" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Plate *</label>
+            <input type="text" class="form-control" id="ev-plate" required />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Price/Day ($) *</label>
+            <input type="number" class="form-control" id="ev-price" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status *</label>
+            <select class="form-control" id="ev-status" required>
+              <option value="available">Available</option>
+              <option value="rented">Rented</option>
+              <option value="maintenance">Maintenance</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Color</label>
+            <input type="text" class="form-control" id="ev-color" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Seats</label>
+            <input type="number" class="form-control" id="ev-seats" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Fuel</label>
+            <select class="form-control" id="ev-fuel">
+              <option value="petrol">Petrol</option>
+              <option value="diesel">Diesel</option>
+              <option value="electric">Electric</option>
+              <option value="hybrid">Hybrid</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Transmission</label>
+            <select class="form-control" id="ev-trans">
+              <option value="manual">Manual</option>
+              <option value="automatic">Automatic</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Image URL</label>
+          <input type="url" class="form-control" id="ev-image" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea class="form-control" id="ev-desc" rows="2"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-edit-vehicle')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const currentUser = requireAuth('admin');
+  if (!currentUser) throw new Error('no access');
+  renderUserCard(currentUser);
+  document.getElementById('page-sub').textContent = `Welcome back, ${currentUser.name}`;
+
+  function showTab(tab) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    document.querySelector(`[data-nav="${tab}"]`).classList.add('active');
+    const titles = { overview:'Dashboard Overview', users:'Users', vehicles:'Vehicles', rentals:'Rentals', messages:'Messages', settings:'Payment Settings' };
+    document.getElementById('page-title').textContent = titles[tab] || tab;
+    if (tab === 'users')    loadUsers();
+    if (tab === 'vehicles') loadVehicles();
+    if (tab === 'rentals')  loadRentals();
+    if (tab === 'messages') loadMessages();
+    if (tab === 'overview') loadOverview();
+    if (tab === 'settings') loadSettings();
+  }
+
+  // ─── Overview ───
+  async function loadOverview() {
+    try {
+      const [users, vehicles, rentals] = await Promise.all([
+        apiFetch('/users'), apiFetch('/vehicles'), apiFetch('/rentals')
+      ]);
+      const active = rentals.data.filter(r => r.status === 'active').length;
+      const revenue = rentals.data.filter(r=>r.status==='completed').reduce((s,r)=>s+r.totalAmount,0);
+      document.getElementById('stats-grid').innerHTML = `
+        <div class="stat-card"><div class="stat-icon purple">👥</div><div><div class="stat-value">${users.count}</div><div class="stat-label">Total Users</div></div></div>
+        <div class="stat-card"><div class="stat-icon blue">🚗</div><div><div class="stat-value">${vehicles.count}</div><div class="stat-label">Total Vehicles</div></div></div>
+        <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-value">${vehicles.data.filter(v=>v.status==='available').length}</div><div class="stat-label">Available</div></div></div>
+        <div class="stat-card"><div class="stat-icon orange">📋</div><div><div class="stat-value">${active}</div><div class="stat-label">Active Rentals</div></div></div>
+        <div class="stat-card"><div class="stat-icon green">💰</div><div><div class="stat-value">${fmtMoney(revenue)}</div><div class="stat-label">Total Revenue</div></div></div>
+      `;
+      document.getElementById('recent-vehicles').innerHTML = vehicles.data.slice(0,5).map(v=>`
+        <div style="display:flex;align-items:center;gap:0.75rem;padding:0.6rem 0;border-bottom:1px solid var(--border)">
+          <span style="font-size:1.5rem">${vehicleIcon(v.type)}</span>
+          <div style="flex:1">
+            <div style="font-weight:600;font-size:0.875rem">${v.name}</div>
+            <div style="font-size:0.78rem;color:var(--text-400)">${v.plate}</div>
+          </div>
+          ${statusBadge(v.status)}
+        </div>
+      `).join('');
+      document.getElementById('recent-rentals-ov').innerHTML = rentals.data.slice(0,5).map(r=>`
+        <div style="display:flex;align-items:center;gap:0.75rem;padding:0.6rem 0;border-bottom:1px solid var(--border)">
+          <span style="font-size:1.5rem">📋</span>
+          <div style="flex:1">
+            <div style="font-weight:600;font-size:0.875rem">${r.vehicle?.name||'—'}</div>
+            <div style="font-size:0.78rem;color:var(--text-400)">${r.customer?.name||'—'}</div>
+          </div>
+          ${statusBadge(r.status)}
+        </div>
+      `).join('');
+    } catch(e){ showToast(e.message,'error'); }
+  }
+
+  // ─── Users ───
+  async function loadUsers() {
+    const role = document.getElementById('filter-user-role').value;
+    const q = role ? `?role=${role}` : '';
+    try {
+      const { data } = await apiFetch('/users' + q);
+      document.getElementById('users-tbody').innerHTML = data.length ? data.map(u => `
+        <tr>
+          <td><strong>${u.name}</strong></td>
+          <td>${u.email}</td>
+          <td>${roleBadge(u.role)}</td>
+          <td>${u.phone || '—'}</td>
+          <td>${u.isActive ? '<span class="badge badge-completed">Active</span>' : '<span class="badge badge-cancelled">Inactive</span>'}</td>
+          <td class="text-sm text-muted">${fmtDate(u.createdAt)}</td>
+          <td><div class="td-actions">
+            <button class="btn btn-ghost btn-sm" onclick="openEditUser(${JSON.stringify(u).replace(/"/g,'&quot;')})">✏️</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteUser('${u._id}','${u.name}')">🗑</button>
+          </div></td>
+        </tr>
+      `).join('') : '<tr><td colspan="7" class="text-muted" style="text-align:center;padding:2rem">No users found</td></tr>';
+    } catch(e){ showToast(e.message,'error'); }
+  }
+
+  async function submitAddUser(e) {
+    e.preventDefault();
+    try {
+      await apiFetch('/users', { method:'POST', body: JSON.stringify({
+        name: document.getElementById('au-name').value,
+        email: document.getElementById('au-email').value,
+        password: document.getElementById('au-password').value,
+        role: document.getElementById('au-role').value,
+        phone: document.getElementById('au-phone').value
+      })});
+      showToast('User created!','success');
+      closeModal('modal-add-user');
+      e.target.reset();
+      loadUsers();
+    } catch(err){ showToast(err.message,'error'); }
+  }
+
+  function openEditUser(u) {
+    document.getElementById('eu-id').value = u._id;
+    document.getElementById('eu-name').value = u.name;
+    document.getElementById('eu-email').value = u.email;
+    document.getElementById('eu-phone').value = u.phone || '';
+    document.getElementById('eu-role').value = u.role;
+    document.getElementById('eu-active').value = String(u.isActive !== false);
+    openModal('modal-edit-user');
+  }
+
+  async function submitEditUser(e) {
+    e.preventDefault();
+    const id = document.getElementById('eu-id').value;
+    try {
+      await apiFetch('/users/' + id, { method:'PUT', body: JSON.stringify({
+        name: document.getElementById('eu-name').value,
+        email: document.getElementById('eu-email').value,
+        role: document.getElementById('eu-role').value,
+        phone: document.getElementById('eu-phone').value,
+        isActive: document.getElementById('eu-active').value === 'true'
+      })});
+      showToast('User updated!','success');
+      closeModal('modal-edit-user');
+      loadUsers();
+    } catch(err){ showToast(err.message,'error'); }
+  }
+
+  async function deleteUser(id, name) {
+    if (!confirm(`Delete user "${name}"? This cannot be undone.`)) return;
+    try {
+      await apiFetch('/users/' + id, { method:'DELETE' });
+      showToast('User deleted','success');
+      loadUsers();
+    } catch(e){ showToast(e.message,'error'); }
+  }
+
+  // ─── Vehicles ───
+  async function loadVehicles() {
+    const status = document.getElementById('filter-v-status').value;
+    const type   = document.getElementById('filter-v-type').value;
+    let q = []; if(status) q.push('status='+status); if(type) q.push('type='+type);
+    try {
+      const { data } = await apiFetch('/vehicles' + (q.length?'?'+q.join('&'):''));
+      document.getElementById('vehicles-tbody').innerHTML = data.length ? data.map(v => `
+        <tr>
+          <td><strong>${vehicleIcon(v.type)} ${v.name}</strong><br><span class="text-xs text-muted">${v.brand} ${v.model}</span></td>
+          <td>${statusBadge(v.type)}</td>
+          <td><code style="background:var(--bg-600);padding:2px 6px;border-radius:4px;font-size:0.8rem">${v.plate}</code></td>
+          <td class="fw-700 text-primary">${fmtMoney(v.pricePerDay)}</td>
+          <td>${statusBadge(v.status)}</td>
+          <td>${v.year}</td>
+          <td><div class="td-actions">
+            <button class="btn btn-ghost btn-sm" onclick="openEditVehicle(${JSON.stringify(v).replace(/"/g,'&quot;')})">✏️</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteVehicle('${v._id}','${v.name}')">🗑</button>
+          </div></td>
+        </tr>
+      `).join('') : '<tr><td colspan="7" class="text-muted" style="text-align:center;padding:2rem">No vehicles found</td></tr>';
+    } catch(e){ showToast(e.message,'error'); }
+  }
+
+  async function submitAddVehicle(e) {
+    e.preventDefault();
+    try {
+      await apiFetch('/vehicles', { method:'POST', body: JSON.stringify({
+        name: document.getElementById('av-name').value, type: document.getElementById('av-type').value,
+        brand: document.getElementById('av-brand').value, model: document.getElementById('av-model').value,
+        year: +document.getElementById('av-year').value, plate: document.getElementById('av-plate').value,
+        pricePerDay: +document.getElementById('av-price').value, color: document.getElementById('av-color').value,
+        seats: +document.getElementById('av-seats').value, fuel: document.getElementById('av-fuel').value,
+        transmission: document.getElementById('av-trans').value, status: document.getElementById('av-status').value,
+        imageUrl: document.getElementById('av-image').value, description: document.getElementById('av-desc').value
+      })});
+      showToast('Vehicle added!','success'); closeModal('modal-add-vehicle'); e.target.reset(); loadVehicles();
+    } catch(err){ showToast(err.message,'error'); }
+  }
+
+  function openEditVehicle(v) {
+    document.getElementById('ev-id').value = v._id;
+    ['name','brand','model','color','plate','image','desc'].forEach(f => {
+      const map = {image:'imageUrl',desc:'description'};
+      const key = map[f]||f;
+      const el = document.getElementById('ev-'+f); if(el) el.value = v[key]||'';
+    });
+    document.getElementById('ev-type').value = v.type;
+    document.getElementById('ev-year').value = v.year;
+    document.getElementById('ev-price').value = v.pricePerDay;
+    document.getElementById('ev-status').value = v.status;
+    document.getElementById('ev-seats').value = v.seats;
+    document.getElementById('ev-fuel').value = v.fuel;
+    document.getElementById('ev-trans').value = v.transmission;
+    openModal('modal-edit-vehicle');
+  }
+
+  async function submitEditVehicle(e) {
+    e.preventDefault();
+    const id = document.getElementById('ev-id').value;
+    try {
+      await apiFetch('/vehicles/' + id, { method:'PUT', body: JSON.stringify({
+        name: document.getElementById('ev-name').value, type: document.getElementById('ev-type').value,
+        brand: document.getElementById('ev-brand').value, model: document.getElementById('ev-model').value,
+        year: +document.getElementById('ev-year').value, plate: document.getElementById('ev-plate').value,
+        pricePerDay: +document.getElementById('ev-price').value, status: document.getElementById('ev-status').value,
+        color: document.getElementById('ev-color').value, seats: +document.getElementById('ev-seats').value,
+        fuel: document.getElementById('ev-fuel').value, transmission: document.getElementById('ev-trans').value,
+        imageUrl: document.getElementById('ev-image').value, description: document.getElementById('ev-desc').value
+      })});
+      showToast('Vehicle updated!','success'); closeModal('modal-edit-vehicle'); loadVehicles();
+    } catch(err){ showToast(err.message,'error'); }
+  }
+
+  async function deleteVehicle(id, name) {
+    if (!confirm(`Delete vehicle "${name}"?`)) return;
+    try {
+      await apiFetch('/vehicles/' + id, { method:'DELETE' });
+      showToast('Vehicle deleted','success'); loadVehicles();
+    } catch(e){ showToast(e.message,'error'); }
+  }
+
+  // ─── Rentals ───
+  async function loadRentals() {
+    const status = document.getElementById('filter-r-status').value;
+    try {
+      const { data } = await apiFetch('/rentals' + (status?'?status='+status:''));
+      document.getElementById('rentals-tbody').innerHTML = data.length ? data.map(r => `
+        <tr>
+          <td><strong>${r.vehicle?.name||'—'}</strong><br><span class="text-xs text-muted">${r.vehicle?.plate||''}</span></td>
+          <td>${r.customer?.name||'—'}<br><span class="text-xs text-muted">${r.customer?.email||''}</span></td>
+          <td>${r.shopkeeper?.name||'—'}</td>
+          <td class="text-sm">${fmtDate(r.startDate)} → ${fmtDate(r.endDate)}<br><span class="text-xs text-muted">${r.totalDays} day(s)</span></td>
+          <td class="fw-700">${fmtMoney(r.totalAmount)}</td>
+          <td>${statusBadge(r.status)}</td>
+          <td>${r.status==='active'?`<button class="btn btn-danger btn-sm" onclick="cancelRental('${r._id}')">Cancel</button>`:'—'}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-400)">No rentals found</td></tr>';
+    } catch(e){ showToast(e.message,'error'); }
+  }
+
+  async function cancelRental(id) {
+    if (!confirm('Cancel this rental?')) return;
+    try {
+      await apiFetch('/rentals/'+id+'/cancel', { method:'PUT' });
+      showToast('Rental cancelled','success'); loadRentals();
+    } catch(e){ showToast(e.message,'error'); }
+  }
+
+  // ─── Messages ───
+  async function loadMessages() {
+    try {
+      const { data } = await apiFetch('/messages');
+      const el = document.getElementById('messages-list');
+      el.innerHTML = data.length ? data.map(m=>`
+        <div class="message-item">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div class="message-subject">${m.subject}</div>
+            <span class="text-xs text-muted">${fmtDate(m.createdAt)}</span>
+          </div>
+          <div class="message-meta">From: <strong>${m.from?.name||'?'}</strong> (${m.from?.role||''}) → To: <strong>${m.to?.name||'?'}</strong></div>
+          <div class="message-preview">${m.body}</div>
+        </div>
+      `).join('') : '<div class="empty-state"><div class="empty-icon">💬</div><h3>No messages yet</h3></div>';
+    } catch(e){ showToast(e.message,'error'); }
+  }
+
+  async function loadSettings() {
+    try {
+      const { data } = await apiFetch('/settings');
+      document.getElementById('s-acct-name').value = data.bankAccountName || '';
+      document.getElementById('s-acct-num').value = data.bankAccountNumber || '';
+      document.getElementById('s-bank').value = data.bankName || '';
+      document.getElementById('s-branch').value = data.branch || '';
+      document.getElementById('s-ifsc').value = data.ifscCode || '';
+      document.getElementById('s-upi').value = data.upiId || '';
+      document.getElementById('s-notes').value = data.paymentNotes || '';
+      document.getElementById('s-luxury').value = data.luxuryThreshold || 150;
+    } catch(e){ showToast(e.message,'error'); }
+  }
+
+  async function saveSettings(e) {
+    e.preventDefault();
+    try {
+      await apiFetch('/settings', { method:'PUT', body: JSON.stringify({
+        bankAccountName: document.getElementById('s-acct-name').value,
+        bankAccountNumber: document.getElementById('s-acct-num').value,
+        bankName: document.getElementById('s-bank').value,
+        branch: document.getElementById('s-branch').value,
+        ifscCode: document.getElementById('s-ifsc').value,
+        upiId: document.getElementById('s-upi').value,
+        paymentNotes: document.getElementById('s-notes').value,
+        luxuryThreshold: +document.getElementById('s-luxury').value
+      })});
+      showToast('Settings saved!', 'success');
+    } catch(e){ showToast(e.message,'error'); }
+  }
+
+  // Init
+  loadOverview();
+</script>
+</body>
+</html>

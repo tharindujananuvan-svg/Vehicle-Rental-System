@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manager Dashboard – DriveEase</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/api.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">🚗</div>
+        <div><div class="logo-text">DriveEase</div><div class="logo-sub">Manager Panel</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-label">Approvals</div>
+        <button class="nav-item active" data-nav="approvals" onclick="showTab('approvals')">
+          <span class="nav-icon">✅</span> Pending Approvals
+          <span id="pending-badge" style="display:none;background:var(--accent);color:white;border-radius:999px;padding:1px 7px;font-size:0.72rem;margin-left:auto"></span>
+        </button>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-label">Fleet</div>
+        <button class="nav-item" data-nav="vehicles" onclick="showTab('vehicles')"><span class="nav-icon">🚗</span> Vehicles</button>
+        <button class="nav-item" data-nav="rent" onclick="showTab('rent')"><span class="nav-icon">🔑</span> Rent Vehicle</button>
+        <button class="nav-item" data-nav="rentals" onclick="showTab('rentals')"><span class="nav-icon">📋</span> All Rentals</button>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-label">Communication</div>
+        <button class="nav-item" data-nav="compose" onclick="showTab('compose')"><span class="nav-icon">✉️</span> Send Message</button>
+        <button class="nav-item" data-nav="messages" onclick="showTab('messages')"><span class="nav-icon">📨</span> All Messages</button>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-label">Settings</div>
+        <button class="nav-item" data-nav="settings" onclick="showTab('settings')"><span class="nav-icon">⚙️</span> Payment Settings</button>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card" id="sidebar-user" onclick="logout()"></div>
+    </div>
+  </aside>
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">
+        <h2 id="page-title">Pending Approvals</h2>
+        <p id="page-sub">Manager Operations</p>
+      </div>
+      <div class="topbar-actions">
+        <div class="theme-toggle-wrap"><span class="theme-toggle-label">🌙</span><button class="theme-toggle" onclick="toggleTheme()"></button></div>
+        <a href="/profile.html" class="btn btn-ghost btn-sm">⚙️ Profile</a>
+        <button class="btn btn-ghost btn-sm" onclick="logout()">🚪 Logout</button>
+      </div>
+    </div>
+    <div class="page-content">
+
+      <!-- PENDING APPROVALS -->
+      <div id="tab-approvals" class="tab-panel active">
+        <div class="section-header"><span class="section-title">✅ Pending Customer Approvals</span><button class="btn btn-ghost btn-sm" onclick="loadPendingApprovals()">🔄 Refresh</button></div>
+        <div class="alert-info mb-2">ℹ️ <span>You can approve <strong>all</strong> pending rentals, including luxury vehicles (⭐) escalated from shopkeepers.</span></div>
+        <div id="approvals-list"></div>
+      </div>
+
+      <!-- VEHICLES -->
+      <div id="tab-vehicles" class="tab-panel">
+        <div class="section-header">
+          <span class="section-title">🚗 Fleet Management</span>
+          <button class="btn btn-primary btn-sm" onclick="openVehicleModal()">+ Add Vehicle</button>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Vehicle</th><th>Plate</th><th>Type</th><th>Price/Day</th><th>Status</th><th>Luxury</th><th>Actions</th></tr></thead>
+            <tbody id="vehicles-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- RENT VEHICLE -->
+      <div id="tab-rent" class="tab-panel">
+        <div class="section-header"><span class="section-title">🔑 Direct Rent (Manager)</span></div>
+        <div class="alert-info mb-2">ℹ️ <span>Renting as Manager creates an instant <strong>active</strong> rental — no payment flow required.</span></div>
+        <div class="vehicle-grid" id="rent-vehicle-grid"></div>
+      </div>
+
+      <!-- RENTALS -->
+      <div id="tab-rentals" class="tab-panel">
+        <div class="section-header">
+          <span class="section-title">📋 All Rentals</span>
+          <select class="form-control" style="max-width:160px" id="rental-status-filter" onchange="loadAllRentals()">
+            <option value="">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="pending_approval">Pending Approval</option>
+            <option value="completed">Completed</option>
+            <option value="rejected">Rejected</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Vehicle</th><th>Customer</th><th>Start</th><th>End</th><th>Amount</th><th>Status</th><th>By</th><th>Actions</th></tr></thead>
+            <tbody id="all-rentals-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- COMPOSE -->
+      <div id="tab-compose" class="tab-panel">
+        <div class="section-header"><span class="section-title">✉️ Compose Message</span></div>
+        <div class="card" style="max-width:640px">
+          <form onsubmit="sendMessage(event)">
+            <div class="form-group"><label class="form-label">To Customer *</label><select class="form-control" id="msg-to" required><option value="">— Select —</option></select></div>
+            <div class="form-group"><label class="form-label">Subject *</label><input type="text" class="form-control" id="msg-subject" required /></div>
+            <div class="form-group"><label class="form-label">Message *</label><textarea class="form-control" id="msg-body" rows="5" required></textarea></div>
+            <button type="submit" class="btn btn-primary" id="send-btn"><span id="send-spin" class="spinner" style="display:none"></span>✉️ Send</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ALL MESSAGES -->
+      <div id="tab-messages" class="tab-panel">
+        <div class="section-header"><span class="section-title">📨 All Messages</span></div>
+        <div id="all-messages-list"></div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div id="tab-settings" class="tab-panel">
+        <div class="section-header"><span class="section-title">⚙️ Payment Settings</span></div>
+        <div class="card" style="max-width:640px">
+          <form onsubmit="saveSettings(event)">
+            <div class="grid-2">
+              <div class="form-group"><label class="form-label">Account Holder Name</label><input type="text" class="form-control" id="s-acct-name" /></div>
+              <div class="form-group"><label class="form-label">Account Number</label><input type="text" class="form-control" id="s-acct-num" /></div>
+              <div class="form-group"><label class="form-label">Bank Name</label><input type="text" class="form-control" id="s-bank" /></div>
+              <div class="form-group"><label class="form-label">Branch</label><input type="text" class="form-control" id="s-branch" /></div>
+              <div class="form-group"><label class="form-label">IFSC Code</label><input type="text" class="form-control" id="s-ifsc" /></div>
+              <div class="form-group"><label class="form-label">UPI ID</label><input type="text" class="form-control" id="s-upi" /></div>
+            </div>
+            <div class="form-group"><label class="form-label">Payment Notes (shown to customers)</label><textarea class="form-control" id="s-notes" rows="2"></textarea></div>
+            <div class="form-group"><label class="form-label">Luxury Threshold (₹/day — vehicles at or above this need Manager approval)</label><input type="number" class="form-control" id="s-luxury" min="0" /></div>
+            <button type="submit" class="btn btn-primary">💾 Save Settings</button>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Rent Modal -->
+<div class="modal-overlay hidden" id="modal-rent">
+  <div class="modal">
+    <div class="modal-header"><h3>🔑 Direct Rental</h3><button class="modal-close" onclick="closeModal('modal-rent')">✕</button></div>
+    <form onsubmit="submitRental(event)">
+      <input type="hidden" id="rent-vehicle-id" />
+      <div class="modal-body">
+        <div class="card-glass" style="margin-bottom:1.25rem;padding:1rem" id="rent-vehicle-info"></div>
+        <div class="form-group"><label class="form-label">Customer *</label><select class="form-control" id="rent-customer" required><option value="">— Select Customer —</option></select></div>
+        <div class="grid-2">
+          <div class="form-group"><label class="form-label">Start Date *</label><input type="date" class="form-control" id="rent-start" required /></div>
+          <div class="form-group"><label class="form-label">End Date *</label><input type="date" class="form-control" id="rent-end" required /></div>
+        </div>
+        <div class="form-group"><label class="form-label">Notes</label><textarea class="form-control" id="rent-notes" rows="2"></textarea></div>
+        <div id="rental-cost-preview" class="card-glass" style="display:none;padding:0.85rem">
+          <div style="display:flex;justify-content:space-between"><span class="text-sm text-muted">Total</span><span style="font-weight:800;color:var(--primary-light)" id="cost-preview">—</span></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-rent')">Cancel</button>
+        <button type="submit" class="btn btn-success">✅ Confirm</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Vehicle Modal -->
+<div class="modal-overlay hidden" id="modal-vehicle">
+  <div class="modal">
+    <div class="modal-header"><h3 id="v-modal-title">Add Vehicle</h3><button class="modal-close" onclick="closeModal('modal-vehicle')">✕</button></div>
+    <form onsubmit="saveVehicle(event)">
+      <input type="hidden" id="v-id" />
+      <div class="modal-body">
+        <div class="grid-2">
+          <div class="form-group"><label class="form-label">Name *</label><input type="text" class="form-control" id="v-name" required /></div>
+          <div class="form-group"><label class="form-label">Brand *</label><input type="text" class="form-control" id="v-brand" required /></div>
+          <div class="form-group"><label class="form-label">Model *</label><input type="text" class="form-control" id="v-model" required /></div>
+          <div class="form-group"><label class="form-label">Year *</label><input type="number" class="form-control" id="v-year" required /></div>
+          <div class="form-group"><label class="form-label">Plate *</label><input type="text" class="form-control" id="v-plate" required /></div>
+          <div class="form-group"><label class="form-label">Price/Day *</label><input type="number" class="form-control" id="v-price" required min="0" /></div>
+          <div class="form-group"><label class="form-label">Type</label><select class="form-control" id="v-type"><option value="car">Car</option><option value="suv">SUV</option><option value="truck">Truck</option><option value="van">Van</option><option value="motorcycle">Motorcycle</option><option value="bus">Bus</option></select></div>
+          <div class="form-group"><label class="form-label">Color</label><input type="text" class="form-control" id="v-color" /></div>
+          <div class="form-group"><label class="form-label">Seats</label><input type="number" class="form-control" id="v-seats" value="4" min="1" /></div>
+          <div class="form-group"><label class="form-label">Fuel</label><select class="form-control" id="v-fuel"><option value="petrol">Petrol</option><option value="diesel">Diesel</option><option value="electric">Electric</option><option value="hybrid">Hybrid</option></select></div>
+          <div class="form-group"><label class="form-label">Transmission</label><select class="form-control" id="v-trans"><option value="manual">Manual</option><option value="automatic">Automatic</option></select></div>
+          <div class="form-group"><label class="form-label">Status</label><select class="form-control" id="v-status"><option value="available">Available</option><option value="maintenance">Maintenance</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Image URL</label><input type="url" class="form-control" id="v-image" placeholder="https://..." /></div>
+        <div class="form-group"><label class="form-label">Description</label><textarea class="form-control" id="v-desc" rows="2"></textarea></div>
+        <div class="form-group" style="display:flex;align-items:center;gap:10px">
+          <input type="checkbox" id="v-luxury" style="width:16px;height:16px" />
+          <label for="v-luxury" class="form-label" style="margin:0">⭐ Mark as Luxury Vehicle (requires Manager approval)</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-vehicle')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Vehicle</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Reject Reason Modal -->
+<div class="modal-overlay hidden" id="modal-reject">
+  <div class="modal">
+    <div class="modal-header"><h3>✖ Reject Rental</h3><button class="modal-close" onclick="closeModal('modal-reject')">✕</button></div>
+    <div class="modal-body"><div class="form-group"><label class="form-label">Reason</label><textarea class="form-control" id="reject-reason" rows="3"></textarea></div></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-reject')">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmReject()">Reject</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const currentUser = requireAuth('manager','admin');
+  if(!currentUser) throw new Error('no access');
+  renderUserCard(currentUser);
+  let customersCache=[]; let currentVehiclePrice=0; let rejectRentalId=null;
+
+  function showTab(tab){
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    document.getElementById('tab-'+tab).classList.add('active');
+    document.querySelector(`[data-nav="${tab}"]`).classList.add('active');
+    const titles={approvals:'Pending Approvals',vehicles:'Fleet Management',rent:'Rent Vehicle',rentals:'All Rentals',compose:'Send Message',messages:'All Messages',settings:'Payment Settings'};
+    document.getElementById('page-title').textContent=titles[tab]||tab;
+    if(tab==='approvals') loadPendingApprovals();
+    if(tab==='vehicles') loadVehicles();
+    if(tab==='rent') loadRentVehicleGrid();
+    if(tab==='rentals') loadAllRentals();
+    if(tab==='compose') loadCustomers();
+    if(tab==='messages') loadAllMessages();
+    if(tab==='settings') loadSettings();
+  }
+
+  async function loadPendingApprovals(){
+    try{
+      const{data}=await apiFetch('/rentals/pending');
+      const badge=document.getElementById('pending-badge');badge.textContent=data.length;badge.style.display=data.length>0?'inline':'none';
+      document.getElementById('approvals-list').innerHTML=data.length?data.map(r=>{
+        if (r.refundStatus === 'pending_manager') {
+          return `
+          <div class="card mb-2" style="margin-bottom:0.75rem; border-left: 4px solid var(--danger);">
+            <div style="display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap">
+              <span style="font-size:2rem">${vehicleIcon(r.vehicle?.type||'car')}</span>
+              <div style="flex:1">
+                <div style="font-weight:700; color:var(--danger); margin-bottom:4px">💸 Refund Approval Request</div>
+                <div style="font-weight:700">${r.vehicle?.name||'—'} (Ref: ${r._id.slice(-8).toUpperCase()})</div>
+                <div class="text-sm">👤 <strong>${r.customer?.name||'—'}</strong> (${r.customer?.email||''})</div>
+                <div class="text-sm">Early return triggered a refund.</div>
+              </div>
+              <div style="text-align:right">
+                <div style="font-weight:800;color:var(--danger)">Refund: ${fmtMoney(r.refundAmount)}</div>
+                <div style="display:flex;gap:6px;margin-top:8px;justify-content:flex-end">
+                  <button class="btn btn-danger btn-sm" onclick="approveRefund('${r._id}')">✅ Approve Refund</button>
+                </div>
+              </div>
+            </div>
+          </div>`;
+        }
+        return `
+        <div class="card mb-2" style="margin-bottom:0.75rem; border-left: 4px solid var(--success);">
+          <div style="display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap">
+            <span style="font-size:2rem">${vehicleIcon(r.vehicle?.type||'car')}</span>
+            <div style="flex:1">
+              <div style="font-weight:700; color:var(--success); margin-bottom:4px">🔑 Rental Approval Request</div>
+              <div style="font-weight:700">${r.vehicle?.name||'—'} ${r.requiresManagerApproval?'<span class="badge badge-luxury">⭐ Luxury</span>':''}</div>
+              <div class="text-sm">👤 <strong>${r.customer?.name||'—'}</strong> (${r.customer?.email||''})</div>
+              <div class="text-sm">📅 ${fmtDate(r.startDate)} → ${fmtDate(r.endDate)} (${r.totalDays} days)</div>
+              <div class="text-sm">💳 Payment: <strong style="color:${r.paymentReceived?'var(--success)':'var(--warning)'}">${r.paymentReceived?'Verified by Accountant':'Awaiting Accountant'}</strong></div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-weight:800;color:var(--primary-light)">${fmtMoney(r.totalAmount)}</div>
+              <div style="display:flex;gap:6px;margin-top:8px;justify-content:flex-end">
+                ${r.paymentReceived 
+                  ? `<button class="btn btn-success btn-sm" onclick="approveRental('${r._id}')">✅ Approve</button>`
+                  : `<button class="btn btn-ghost btn-sm" disabled title="Wait for Accountant">Awaiting Finance</button>`}
+                <button class="btn btn-danger btn-sm" onclick="openReject('${r._id}')">✖ Reject</button>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }).join(''):'<div class="empty-state"><div class="empty-icon">✅</div><h3>No pending approvals</h3></div>';
+    }catch(e){showToast(e.message,'error');}
+  }
+
+  async function approveRental(id){
+    try{await apiFetch('/rentals/'+id+'/approve',{method:'PUT'});showToast('Approved!','success');loadPendingApprovals();}
+    catch(e){showToast(e.message,'error');}
+  }
+  
+  async function approveRefund(id){
+    try{await apiFetch('/rentals/'+id+'/approve-refund',{method:'PUT'});showToast('Refund Approved!','success');loadPendingApprovals();}
+    catch(e){showToast(e.message,'error');}
+  }
+
+  function openReject(id){rejectRentalId=id;document.getElementById('reject-reason').value='';openModal('modal-reject');}
+  async function confirmReject(){
+    try{await apiFetch('/rentals/'+rejectRentalId+'/reject',{method:'PUT',body:JSON.stringify({reason:document.getElementById('reject-reason').value||'Rejected by manager'})});
+    showToast('Rejected','info');closeModal('modal-reject');loadPendingApprovals();}catch(e){showToast(e.message,'error');}
+  }
+
+  async function loadVehicles(){
+    try{
+      const{data}=await apiFetch('/vehicles');
+      document.getElementById('vehicles-tbody').innerHTML=data.map(v=>`
+        <tr>
+          <td><strong>${v.name}</strong></td><td>${v.plate}</td>
+          <td style="text-transform:capitalize">${vehicleIcon(v.type)} ${v.type}</td>
+          <td class="fw-700">${fmtMoney(v.pricePerDay)}</td>
+          <td>${statusBadge(v.status)}</td>
+          <td>${v.isLuxury?'<span class="badge badge-luxury">⭐ Luxury</span>':'—'}</td>
+          <td><div class="td-actions">
+            <button class="btn btn-ghost btn-sm" onclick="editVehicle(${JSON.stringify(v).replace(/"/g,'&quot;')})">✏️</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteVehicle('${v._id}')">🗑️</button>
+          </div></td>
+        </tr>`).join('');
+    }catch(e){showToast(e.message,'error');}
+  }
+
+  function openVehicleModal(v=null){
+    const edit=!!v;
+    document.getElementById('v-modal-title').textContent=edit?'Edit Vehicle':'Add Vehicle';
+    ['v-id','v-name','v-brand','v-model','v-plate','v-color','v-image','v-desc'].forEach(id=>
+      document.getElementById(id).value=v?v[id.replace('v-','')]||v.name||'':''
+    );
+    if(edit){
+      document.getElementById('v-id').value=v._id;
+      document.getElementById('v-name').value=v.name;
+      document.getElementById('v-brand').value=v.brand;
+      document.getElementById('v-model').value=v.model;
+      document.getElementById('v-year').value=v.year;
+      document.getElementById('v-plate').value=v.plate;
+      document.getElementById('v-price').value=v.pricePerDay;
+      document.getElementById('v-color').value=v.color||'';
+      document.getElementById('v-seats').value=v.seats||4;
+      document.getElementById('v-type').value=v.type||'car';
+      document.getElementById('v-fuel').value=v.fuel||'petrol';
+      document.getElementById('v-trans').value=v.transmission||'manual';
+      document.getElementById('v-status').value=v.status||'available';
+      document.getElementById('v-image').value=v.imageUrl||'';
+      document.getElementById('v-desc').value=v.description||'';
+      document.getElementById('v-luxury').checked=!!v.isLuxury;
+    } else {
+      ['v-year','v-price','v-seats'].forEach(id=>document.getElementById(id).value='');
+      document.getElementById('v-luxury').checked=false;
+    }
+    openModal('modal-vehicle');
+  }
+
+  function editVehicle(v){ openVehicleModal(v); }
+
+  async function saveVehicle(e){
+    e.preventDefault();
+    const id=document.getElementById('v-id').value;
+    const payload={
+      name:document.getElementById('v-name').value,brand:document.getElementById('v-brand').value,
+      model:document.getElementById('v-model').value,year:+document.getElementById('v-year').value,
+      plate:document.getElementById('v-plate').value,pricePerDay:+document.getElementById('v-price').value,
+      type:document.getElementById('v-type').value,color:document.getElementById('v-color').value,
+      seats:+document.getElementById('v-seats').value,fuel:document.getElementById('v-fuel').value,
+      transmission:document.getElementById('v-trans').value,status:document.getElementById('v-status').value,
+      imageUrl:document.getElementById('v-image').value,description:document.getElementById('v-desc').value,
+      isLuxury:document.getElementById('v-luxury').checked
+    };
+    try{
+      if(id) await apiFetch('/vehicles/'+id,{method:'PUT',body:JSON.stringify(payload)});
+      else await apiFetch('/vehicles',{method:'POST',body:JSON.stringify(payload)});
+      showToast(id?'Vehicle updated!':'Vehicle added!','success');closeModal('modal-vehicle');loadVehicles();
+    }catch(err){showToast(err.message,'error');}
+  }
+
+  async function deleteVehicle(id){
+    if(!confirm('Delete this vehicle?'))return;
+    try{await apiFetch('/vehicles/'+id,{method:'DELETE'});showToast('Deleted','info');loadVehicles();}
+    catch(e){showToast(e.message,'error');}
+  }
+
+  async function loadRentVehicleGrid(){
+    try{
+      const{data}=await apiFetch('/vehicles/available');
+      document.getElementById('rent-vehicle-grid').innerHTML=data.length?data.map(v=>`
+        <div class="vehicle-card">
+          ${v.isLuxury?'<div class="luxury-ribbon">⭐ Luxury</div>':''}
+          ${v.imageUrl?`<img class="vehicle-card-img" src="${v.imageUrl}" alt="${v.name}" onerror="this.style.display='none'">`:``}
+          <div class="vehicle-card-img-placeholder" style="${v.imageUrl?'display:none':''}">${vehicleIcon(v.type)}</div>
+          <div class="vehicle-card-body">
+            <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem">
+              <div class="vehicle-card-name">${v.name}</div><span class="badge badge-available">Available</span>
+            </div>
+            <div class="vehicle-card-meta"><span>📅 ${v.year}</span><span>👥 ${v.seats}s</span><span>⛽ ${v.fuel}</span></div>
+          </div>
+          <div class="vehicle-card-footer">
+            <div class="vehicle-price">${fmtMoney(v.pricePerDay)}<span>/day</span></div>
+            <button class="btn btn-primary btn-sm" onclick="openRentModal(${JSON.stringify(v).replace(/"/g,'&quot;')})">🔑 Rent</button>
+          </div>
+        </div>`).join(''):'<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🚗</div><h3>No vehicles available</h3></div>';
+    }catch(e){showToast(e.message,'error');}
+  }
+
+  async function openRentModal(vehicle){
+    document.getElementById('rent-vehicle-id').value=vehicle._id;currentVehiclePrice=vehicle.pricePerDay;
+    document.getElementById('rent-vehicle-info').innerHTML=`<div style="display:flex;gap:1rem;align-items:center"><span style="font-size:2.5rem">${vehicleIcon(vehicle.type)}</span><div><div style="font-weight:700">${vehicle.name}</div><div style="font-size:0.8rem;color:var(--text-300)">${vehicle.plate}</div><div style="font-weight:700;color:var(--primary-light)">${fmtMoney(vehicle.pricePerDay)}/day</div></div></div>`;
+    const today=new Date().toISOString().split('T')[0]; const tomorrow=new Date(Date.now()+86400000).toISOString().split('T')[0];
+    document.getElementById('rent-start').value=today;document.getElementById('rent-end').value=tomorrow;
+    if(!customersCache.length){const{data}=await apiFetch('/users/customers');customersCache=data;}
+    document.getElementById('rent-customer').innerHTML='<option value="">— Select Customer —</option>'+customersCache.map(c=>`<option value="${c._id}">${c.name} (${c.email})</option>`).join('');
+    updateCostPreview();openModal('modal-rent');
+  }
+
+  function updateCostPreview(){
+    const s=document.getElementById('rent-start').value;const e=document.getElementById('rent-end').value;
+    if(!s||!e)return;const days=Math.max(1,Math.ceil((new Date(e)-new Date(s))/86400000));
+    const el=document.getElementById('rental-cost-preview');el.style.display='block';
+    document.getElementById('cost-preview').textContent=`${fmtMoney(days*currentVehiclePrice)} (${days}d)`;
+  }
+  document.addEventListener('change',ev=>{if(ev.target.id==='rent-start'||ev.target.id==='rent-end')updateCostPreview();});
+
+  async function submitRental(e){e.preventDefault();
+    try{
+      await apiFetch('/rentals',{method:'POST',body:JSON.stringify({vehicleId:document.getElementById('rent-vehicle-id').value,customerId:document.getElementById('rent-customer').value,startDate:document.getElementById('rent-start').value,endDate:document.getElementById('rent-end').value,notes:document.getElementById('rent-notes').value})});
+      showToast('Rental created!','success');closeModal('modal-rent');loadRentVehicleGrid();loadPendingApprovals();
+    }catch(err){showToast(err.message,'error');}
+  }
+
+  async function loadAllRentals(){
+    try{
+      const status=document.getElementById('rental-status-filter').value;
+      const{data}=await apiFetch('/rentals'+(status?'?status='+status:''));
+      document.getElementById('all-rentals-tbody').innerHTML=data.length?data.map(r=>`
+        <tr>
+          <td><strong>${r.vehicle?.name||'—'}</strong><br><span class="text-xs text-muted">${r.vehicle?.plate||''}</span></td>
+          <td>${r.customer?.name||'—'}</td><td>${fmtDate(r.startDate)}</td><td>${fmtDate(r.endDate)}</td>
+          <td class="fw-700">${fmtMoney(r.totalAmount)}${r.refundAmount > 0 ? `<br><span class="text-xs text-success" style="font-weight:700">Refund: ${fmtMoney(r.refundAmount)}</span>` : ''}</td><td>${statusBadge(r.status)}</td>
+          <td class="text-xs text-muted">${r.requestedBy||'—'}</td>
+          <td><div class="td-actions">
+            ${r.status==='active'?`<button class="btn btn-success btn-sm" onclick="returnVehicle('${r._id}')">↩ Return</button>`:''}
+            ${r.status==='pending_approval'?`<button class="btn btn-success btn-sm" onclick="approveRental('${r._id}')">✅</button><button class="btn btn-danger btn-sm" onclick="openReject('${r._id}')">✖</button>`:''}
+            ${['active','pending_approval'].includes(r.status)?`<button class="btn btn-ghost btn-sm" onclick="cancelRental('${r._id}')">Cancel</button>`:''}
+          </div></td>
+        </tr>`).join(''):'<tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--text-400)">No rentals</td></tr>';
+    }catch(e){showToast(e.message,'error');}
+  }
+
+  async function returnVehicle(id){
+    if(!confirm('Mark as returned?'))return;
+    try{await apiFetch('/rentals/'+id+'/return',{method:'PUT'});showToast('Vehicle returned!','success');loadAllRentals();}
+    catch(e){showToast(e.message,'error');}
+  }
+
+  async function cancelRental(id){
+    if(!confirm('Cancel this rental?'))return;
+    try{await apiFetch('/rentals/'+id+'/cancel',{method:'PUT'});showToast('Cancelled','info');loadAllRentals();}
+    catch(e){showToast(e.message,'error');}
+  }
+
+  async function loadCustomers(){
+    if(!customersCache.length){const{data}=await apiFetch('/users/customers');customersCache=data;}
+    document.getElementById('msg-to').innerHTML='<option value="">— Select —</option>'+customersCache.map(c=>`<option value="${c._id}">${c.name} (${c.email})</option>`).join('');
+  }
+
+  async function sendMessage(e){e.preventDefault();
+    const btn=document.getElementById('send-btn');const spin=document.getElementById('send-spin');
+    btn.disabled=true;spin.style.display='inline-block';
+    try{await apiFetch('/messages',{method:'POST',body:JSON.stringify({toId:document.getElementById('msg-to').value,subject:document.getElementById('msg-subject').value,body:document.getElementById('msg-body').value})});
+    showToast('Sent!','success');e.target.reset();}catch(err){showToast(err.message,'error');}
+    finally{btn.disabled=false;spin.style.display='none';}
+  }
+
+  async function loadAllMessages(){
+    try{
+      const{data}=await apiFetch('/messages');
+      document.getElementById('all-messages-list').innerHTML=data.length?data.map(m=>`
+        <div class="message-item">
+          <div style="display:flex;justify-content:space-between"><div class="message-subject">${m.subject}</div><span class="text-xs text-muted">${fmtDate(m.createdAt)}</span></div>
+          <div class="message-meta">From: <strong>${m.from?.name||'?'}</strong> → To: <strong>${m.to?.name||'?'}</strong></div>
+          <div class="message-preview">${m.body.substring(0,120)}</div>
+        </div>`).join(''):'<div class="empty-state"><div class="empty-icon">📨</div><h3>No messages</h3></div>';
+    }catch(e){showToast(e.message,'error');}
+  }
+
+  async function loadSettings(){
+    try{
+      const{data}=await apiFetch('/settings');
+      document.getElementById('s-acct-name').value=data.bankAccountName||'';
+      document.getElementById('s-acct-num').value=data.bankAccountNumber||'';
+      document.getElementById('s-bank').value=data.bankName||'';
+      document.getElementById('s-branch').value=data.branch||'';
+      document.getElementById('s-ifsc').value=data.ifscCode||'';
+      document.getElementById('s-upi').value=data.upiId||'';
+      document.getElementById('s-notes').value=data.paymentNotes||'';
+      document.getElementById('s-luxury').value=data.luxuryThreshold||150;
+    }catch(e){showToast(e.message,'error');}
+  }
+
+  async function saveSettings(e){e.preventDefault();
+    try{
+      await apiFetch('/settings',{method:'PUT',body:JSON.stringify({bankAccountName:document.getElementById('s-acct-name').value,bankAccountNumber:document.getElementById('s-acct-num').value,bankName:document.getElementById('s-bank').value,branch:document.getElementById('s-branch').value,ifscCode:document.getElementById('s-ifsc').value,upiId:document.getElementById('s-upi').value,paymentNotes:document.getElementById('s-notes').value,luxuryThreshold:+document.getElementById('s-luxury').value})});
+      showToast('Settings saved!','success');
+    }catch(e){showToast(e.message,'error');}
+  }
+
+  loadPendingApprovals();
+</script>
+</body>
+</html>

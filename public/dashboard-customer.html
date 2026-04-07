@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Dashboard – DriveEase</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/api.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">🚗</div>
+        <div><div class="logo-text">DriveEase</div><div class="logo-sub">Customer Portal</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-label">Explore</div>
+        <button class="nav-item active" data-nav="browse"  onclick="showTab('browse')"><span class="nav-icon">🔍</span> Browse Vehicles</button>
+        <button class="nav-item"         data-nav="rentals" onclick="showTab('rentals')"><span class="nav-icon">📋</span> My Rentals</button>
+        <button class="nav-item"         data-nav="inbox"   onclick="showTab('inbox')">
+          <span class="nav-icon">📥</span> Inbox
+          <span id="unread-badge" style="display:none;background:var(--accent);color:white;border-radius:999px;padding:1px 7px;font-size:0.72rem;margin-left:auto"></span>
+        </button>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card" id="sidebar-user" onclick="logout()"></div>
+    </div>
+  </aside>
+
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">
+        <h2 id="page-title">Browse Vehicles</h2>
+        <p id="page-sub">Find your perfect vehicle</p>
+      </div>
+      <div class="topbar-actions">
+        <div class="theme-toggle-wrap">
+          <span class="theme-toggle-label">🌙</span>
+          <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme"></button>
+        </div>
+        <a href="/profile.html" class="btn btn-ghost btn-sm">⚙️ Profile</a>
+        <button class="btn btn-ghost btn-sm" onclick="logout()">🚪 Logout</button>
+      </div>
+    </div>
+
+    <div class="page-content">
+      <!-- BROWSE -->
+      <div id="tab-browse" class="tab-panel active">
+        <div class="filter-bar">
+          <div class="search-input-wrap">
+            <span class="search-icon">🔍</span>
+            <input class="form-control" id="search-q" placeholder="Search by name, brand..." oninput="filterVehicles()" />
+          </div>
+          <select class="form-control" id="filter-type" onchange="filterVehicles()">
+            <option value="">All Types</option>
+            <option value="car">🚗 Car</option><option value="suv">🚙 SUV</option>
+            <option value="truck">🚛 Truck</option><option value="van">🚐 Van</option>
+            <option value="motorcycle">🏍️ Motorcycle</option><option value="bus">🚌 Bus</option>
+          </select>
+          <select class="form-control" id="filter-fuel" onchange="filterVehicles()">
+            <option value="">All Fuel</option>
+            <option value="petrol">⛽ Petrol</option><option value="diesel">💧 Diesel</option>
+            <option value="electric">⚡ Electric</option><option value="hybrid">🌿 Hybrid</option>
+          </select>
+          <select class="form-control" id="filter-sort" onchange="filterVehicles()">
+            <option value="">Sort: Default</option>
+            <option value="price-asc">Price: Low → High</option>
+            <option value="price-desc">Price: High → Low</option>
+          </select>
+        </div>
+        <div id="browse-results-info" class="text-sm text-muted mb-2"></div>
+        <div class="vehicle-grid" id="vehicle-grid"></div>
+      </div>
+
+      <!-- MY RENTALS -->
+      <div id="tab-rentals" class="tab-panel">
+        <div class="section-header"><span class="section-title">📋 My Rental History</span></div>
+        <div class="stats-grid" id="rental-stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:1.5rem"></div>
+        <div id="my-rentals-list"></div>
+      </div>
+
+      <!-- INBOX -->
+      <div id="tab-inbox" class="tab-panel">
+        <div class="section-header">
+          <span class="section-title">📥 Inbox</span>
+          <button class="btn btn-ghost btn-sm" onclick="markAllRead()">✅ Mark All Read</button>
+        </div>
+        <div id="inbox-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Rent Request Modal ─── -->
+<div class="modal-overlay hidden" id="modal-rent-request">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🔑 Request Rental</h3>
+      <button class="modal-close" onclick="closeModal('modal-rent-request')">✕</button>
+    </div>
+    <form onsubmit="submitRentalRequest(event)">
+      <input type="hidden" id="rr-vehicle-id" />
+      <input type="hidden" id="rr-price-per-day" />
+      <div class="modal-body">
+        <div id="rr-vehicle-info" class="card-glass" style="margin-bottom:1.25rem;padding:1rem"></div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Start Date *</label>
+            <input type="date" class="form-control" id="rr-start" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">End Date *</label>
+            <input type="date" class="form-control" id="rr-end" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Notes (optional)</label>
+          <textarea class="form-control" id="rr-notes" rows="2" placeholder="Any special requirements..."></textarea>
+        </div>
+        <div id="rr-cost-preview" class="card-glass" style="display:none;padding:0.85rem">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="text-sm text-muted">Estimated Total</span>
+            <span style="font-size:1.2rem;font-weight:800;color:var(--primary-light)" id="rr-cost-amt">—</span>
+          </div>
+        </div>
+        <div id="rr-luxury-warning" class="alert-warning mt-2" style="display:none">
+          ⭐ <span>This is a <strong>luxury vehicle</strong>. Your rental will require <strong>Manager approval</strong> after payment confirmation.</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-rent-request')">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="rr-submit-btn">
+          <span id="rr-spinner" class="spinner" style="display:none"></span>
+          Continue to Payment →
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ─── Payment Modal ─── -->
+<div class="modal-overlay hidden" id="modal-payment">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>💳 Complete Payment</h3>
+      <button class="modal-close" onclick="cancelRentalRequest()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert-info mb-2">
+        ℹ️ <span>Transfer the amount to the account below. Once done, click <strong>"I've Paid"</strong> to notify our team for approval.</span>
+      </div>
+
+      <div class="payment-card mt-2">
+        <div style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text-400);margin-bottom:0.75rem">Bank Transfer Details</div>
+        <div class="payment-row"><span class="payment-row-label">Account Name</span><span class="payment-row-value" id="pay-acct-name">—</span></div>
+        <div class="payment-row"><span class="payment-row-label">Account Number</span><span class="payment-row-value" id="pay-acct-num">—</span></div>
+        <div class="payment-row"><span class="payment-row-label">Bank</span><span class="payment-row-value" id="pay-bank-name">—</span></div>
+        <div class="payment-row"><span class="payment-row-label">Branch</span><span class="payment-row-value" id="pay-branch">—</span></div>
+        <div class="payment-row"><span class="payment-row-label">IFSC Code</span><span class="payment-row-value" id="pay-ifsc">—</span></div>
+        <div class="payment-row"><span class="payment-row-label">UPI ID</span><span class="payment-row-value" id="pay-upi">—</span></div>
+      </div>
+
+      <div style="background:rgba(108,99,255,0.1);border:1px solid rgba(108,99,255,0.25);border-radius:var(--radius-md);padding:1rem;margin-top:1rem;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="text-xs text-muted">Amount to Pay</div>
+          <div style="font-size:1.5rem;font-weight:800;color:var(--primary-light)" id="pay-amount">—</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted">Rental ID (Reference)</div>
+          <div style="font-weight:700;font-size:0.85rem;color:var(--text-200)" id="pay-rental-id">—</div>
+        </div>
+      </div>
+
+      <div id="pay-notes" class="text-xs text-muted mt-2" style="font-style:italic"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="cancelRentalRequest()">Cancel Request</button>
+      <button class="btn btn-success" onclick="confirmPayment()" id="pay-confirm-btn">
+        <span id="pay-spinner" class="spinner" style="display:none"></span>
+        ✅ I've Paid
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Vehicle Detail Modal -->
+<div class="modal-overlay hidden" id="modal-vehicle-detail">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="vd-title">Vehicle Details</h3>
+      <button class="modal-close" onclick="closeModal('modal-vehicle-detail')">✕</button>
+    </div>
+    <div class="modal-body" id="vd-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-vehicle-detail')">Close</button>
+      <button class="btn btn-primary" id="vd-rent-btn" onclick="openRentRequestFromDetail()">🔑 Request Rental</button>
+    </div>
+  </div>
+</div>
+
+<!-- Message Modal -->
+<div class="modal-overlay hidden" id="modal-message">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="msg-modal-subject">Message</h3>
+      <button class="modal-close" onclick="closeModal('modal-message')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="text-sm text-muted mb-2" id="msg-modal-meta"></p>
+      <hr class="divider" />
+      <p id="msg-modal-body" style="white-space:pre-wrap;line-height:1.8"></p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-message')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Early Return Modal -->
+<div class="modal-overlay hidden" id="modal-early-return">
+  <div class="modal">
+    <div class="modal-header"><h3>🔙 Return Early</h3><button class="modal-close" onclick="closeModal('modal-early-return')">✕</button></div>
+    <form onsubmit="submitEarlyReturn(event)">
+      <input type="hidden" id="er-rental-id" />
+      <div class="modal-body">
+        <div class="alert-info" style="margin-bottom:1rem">
+          <div><strong style="margin-bottom:4px;display:block">Early Return Refund Policy</strong></div>
+          <ul style="margin:0;padding-left:1.2rem;font-size:0.85rem">
+            <li>You must have more than 2 days remaining to qualify.</li>
+            <li>If eligible, you are charged for the days used + 1 cancellation day.</li>
+            <li>Refunds will be evaluated and granted within 24 hours.</li>
+          </ul>
+        </div>
+        
+        <div style="text-align:center;margin-bottom:1rem;padding:10px;background:rgba(255,255,255,0.05);border-radius:8px">
+          <div style="font-size:0.85rem;color:var(--text-300)">Estimated Refund</div>
+          <div style="font-size:1.8rem;font-weight:800;color:var(--success)" id="er-est-refund">$0.00</div>
+        </div>
+
+        <div id="er-bank-form" style="display:none">
+          <h4 style="margin-bottom:0.5rem">Refund Bank Details</h4>
+          <div class="grid-2">
+            <div class="form-group"><label class="form-label">Account Name *</label><input type="text" class="form-control" id="er-acct-name" /></div>
+            <div class="form-group"><label class="form-label">Account Number *</label><input type="text" class="form-control" id="er-acct-num" /></div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group"><label class="form-label">Bank Name *</label><input type="text" class="form-control" id="er-bank" /></div>
+            <div class="form-group"><label class="form-label">Branch *</label><input type="text" class="form-control" id="er-branch" /></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-early-return')">Cancel</button>
+        <button type="submit" class="btn btn-danger">Confirm Early Return</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Review Modal -->
+<div class="modal-overlay hidden" id="modal-review">
+  <div class="modal" style="max-width: 400px;">
+    <div class="modal-header"><h3>⭐ Rate & Review</h3><button class="modal-close" onclick="closeModal('modal-review')">✕</button></div>
+    <form onsubmit="submitReview(event)">
+      <input type="hidden" id="rev-rental-id" />
+      <div class="modal-body">
+        <div class="form-group" style="text-align:center">
+          <label class="form-label" style="text-align:left">Rating</label>
+          <div class="star-rating" style="font-size: 2rem; cursor: pointer; color: var(--text-300)" id="rev-stars">
+            <span data-val="1">★</span><span data-val="2">★</span><span data-val="3">★</span><span data-val="4">★</span><span data-val="5">★</span>
+          </div>
+          <input type="hidden" id="rev-rating" value="0" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Review Comment (Optional)</label>
+          <textarea class="form-control" id="rev-comment" rows="3" placeholder="Tell us about your experience..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-review')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Submit Review</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const currentUser = requireAuth('customer', 'admin', 'manager', 'shopkeeper');
+  if (!currentUser) throw new Error('no access');
+  renderUserCard(currentUser);
+  document.getElementById('page-sub').textContent = `Welcome, ${currentUser.name}`;
+
+  let allVehicles  = [];
+  let inboxData    = [];
+  let currentRentalId = null;
+  let detailVehicle   = null;
+
+  function showTab(tab) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item')  .forEach(n => n.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    document.querySelector(`[data-nav="${tab}"]`).classList.add('active');
+    document.getElementById('page-title').textContent = { browse:'Browse Vehicles', rentals:'My Rentals', inbox:'Inbox' }[tab];
+    if (tab === 'browse')  renderVehicles();
+    if (tab === 'rentals') loadMyRentals();
+    if (tab === 'inbox')   loadInbox();
+  }
+
+  // ─── Vehicles ───────────────────────────────────
+  async function loadVehiclesData() {
+    try {
+      const { data } = await apiFetch('/vehicles/available');
+      allVehicles = data;
+      renderVehicles();
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  function filterVehicles() {
+    const q    = document.getElementById('search-q').value.toLowerCase();
+    const type = document.getElementById('filter-type').value;
+    const fuel = document.getElementById('filter-fuel').value;
+    const sort = document.getElementById('filter-sort').value;
+    let results = allVehicles.filter(v => {
+      const mQ = !q || v.name.toLowerCase().includes(q) || v.brand.toLowerCase().includes(q) || v.model.toLowerCase().includes(q);
+      return mQ && (!type || v.type === type) && (!fuel || v.fuel === fuel);
+    });
+    if (sort === 'price-asc')  results.sort((a,b) => a.pricePerDay - b.pricePerDay);
+    if (sort === 'price-desc') results.sort((a,b) => b.pricePerDay - a.pricePerDay);
+    renderVehicleCards(results);
+  }
+
+  function renderVehicles() { filterVehicles(); }
+
+  function renderVehicleCards(data) {
+    document.getElementById('browse-results-info').textContent =
+      `Showing ${data.length} available vehicle${data.length !== 1 ? 's' : ''}`;
+    document.getElementById('vehicle-grid').innerHTML = data.length ? data.map(v => `
+      <div class="vehicle-card">
+        ${v.isLuxury ? '<div class="luxury-ribbon">⭐ Luxury</div>' : ''}
+        ${v.imageUrl ? `<img class="vehicle-card-img" src="${v.imageUrl}" alt="${v.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">` : ''}
+        <div class="vehicle-card-img-placeholder" style="${v.imageUrl?'display:none':''}">
+          ${vehicleIcon(v.type)}
+        </div>
+        <div class="vehicle-card-body" onclick="showVehicleDetail(${JSON.stringify(v).replace(/"/g,'&quot;')})">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.5rem">
+            <div class="vehicle-card-name">${v.name}</div>
+            <span class="badge badge-available">Available</span>
+          </div>
+          <div class="vehicle-card-meta">
+            <span>📅 ${v.year}</span><span>🎨 ${v.color}</span>
+            <span>👥 ${v.seats} seats</span><span>⛽ ${v.fuel}</span><span>⚙️ ${v.transmission}</span>
+          </div>
+          ${v.isLuxury ? '<div class="text-xs" style="color:#fbbf24;margin-top:6px">⭐ Requires Manager approval</div>' : ''}
+        </div>
+        <div class="vehicle-card-footer">
+          <div class="vehicle-price">${fmtMoney(v.pricePerDay)}<span>/day</span></div>
+          <button class="btn btn-primary btn-sm" onclick="event.stopPropagation();openRentRequest(${JSON.stringify(v).replace(/"/g,'&quot;')})">🔑 Rent</button>
+        </div>
+      </div>
+    `).join('') : `<div class="empty-state" style="grid-column:1/-1">
+      <div class="empty-icon">🔍</div>
+      <h3>No vehicles match your filters</h3>
+    </div>`;
+  }
+
+  function showVehicleDetail(v) {
+    detailVehicle = v;
+    document.getElementById('vd-title').textContent = v.name;
+    document.getElementById('vd-body').innerHTML = `
+      ${v.imageUrl ? `<img src="${v.imageUrl}" alt="${v.name}" style="width:100%;height:200px;object-fit:cover;border-radius:var(--radius-md);margin-bottom:1rem" onerror="this.style.display='none'">` : ''}
+      ${v.isLuxury ? '<div class="alert-warning mb-2">⭐ <span>This is a <strong>luxury vehicle</strong> — requires Manager approval after payment.</span></div>' : ''}
+      <div class="grid-2" style="margin-bottom:1rem">
+        <div><div class="text-xs text-muted">Brand / Model</div><div class="fw-600">${v.brand} ${v.model}</div></div>
+        <div><div class="text-xs text-muted">Year</div><div class="fw-600">${v.year}</div></div>
+        <div><div class="text-xs text-muted">Plate</div><div class="fw-600">${v.plate}</div></div>
+        <div><div class="text-xs text-muted">Type</div><div class="fw-600">${vehicleIcon(v.type)} ${v.type}</div></div>
+        <div><div class="text-xs text-muted">Color</div><div class="fw-600">${v.color}</div></div>
+        <div><div class="text-xs text-muted">Seats</div><div class="fw-600">${v.seats}</div></div>
+        <div><div class="text-xs text-muted">Fuel</div><div class="fw-600">${v.fuel}</div></div>
+        <div><div class="text-xs text-muted">Transmission</div><div class="fw-600">${v.transmission}</div></div>
+      </div>
+      <div style="background:rgba(108,99,255,0.1);border:1px solid rgba(108,99,255,0.2);border-radius:var(--radius-md);padding:1rem;display:flex;justify-content:space-between;align-items:center">
+        <span class="text-muted">Price per day</span>
+        <span style="font-size:1.5rem;font-weight:800;color:var(--primary-light)">${fmtMoney(v.pricePerDay)}</span>
+      </div>
+      ${v.description ? `<p style="margin-top:1rem;color:var(--text-300);font-size:0.875rem">${v.description}</p>` : ''}
+    `;
+    openModal('modal-vehicle-detail');
+  }
+
+  function openRentRequestFromDetail() {
+    if (detailVehicle) { closeModal('modal-vehicle-detail'); openRentRequest(detailVehicle); }
+  }
+
+  function openRentRequest(v) {
+    document.getElementById('rr-vehicle-id').value   = v._id;
+    document.getElementById('rr-price-per-day').value = v.pricePerDay;
+    document.getElementById('rr-vehicle-info').innerHTML = `
+      <div style="display:flex;gap:1rem;align-items:center">
+        <span style="font-size:2.5rem">${vehicleIcon(v.type)}</span>
+        <div>
+          <div style="font-weight:700">${v.name}</div>
+          <div style="font-size:0.8rem;color:var(--text-300)">${v.plate} · ${v.brand} ${v.model}</div>
+          <div style="font-weight:700;color:var(--primary-light);margin-top:4px">${fmtMoney(v.pricePerDay)}/day</div>
+        </div>
+      </div>
+    `;
+    const lux = document.getElementById('rr-luxury-warning');
+    lux.style.display = v.isLuxury ? 'flex' : 'none';
+    const today    = new Date().toISOString().split('T')[0];
+    const tomorrow = new Date(Date.now()+86400000).toISOString().split('T')[0];
+    document.getElementById('rr-start').value = today;
+    document.getElementById('rr-end').value   = tomorrow;
+    document.getElementById('rr-notes').value = '';
+    updateRRCost();
+    openModal('modal-rent-request');
+  }
+
+  function updateRRCost() {
+    const start = document.getElementById('rr-start').value;
+    const end   = document.getElementById('rr-end').value;
+    const ppd   = +document.getElementById('rr-price-per-day').value;
+    if (!start || !end || !ppd) return;
+    const days  = Math.max(1, Math.ceil((new Date(end)-new Date(start))/86400000));
+    const total = days * ppd;
+    const el = document.getElementById('rr-cost-preview');
+    el.style.display = 'block';
+    document.getElementById('rr-cost-amt').textContent = `${fmtMoney(total)} (${days} day${days>1?'s':''})`;
+  }
+
+  document.addEventListener('change', e => {
+    if (['rr-start','rr-end'].includes(e.target.id)) updateRRCost();
+  });
+
+  async function submitRentalRequest(e) {
+    e.preventDefault();
+    const btn = document.getElementById('rr-submit-btn');
+    const spin = document.getElementById('rr-spinner');
+    btn.disabled = true; spin.style.display = 'inline-block';
+    try {
+      const { data } = await apiFetch('/rentals/request', {
+        method: 'POST',
+        body: JSON.stringify({
+          vehicleId: document.getElementById('rr-vehicle-id').value,
+          startDate: document.getElementById('rr-start').value,
+          endDate:   document.getElementById('rr-end').value,
+          notes:     document.getElementById('rr-notes').value
+        })
+      });
+      currentRentalId = data._id;
+      closeModal('modal-rent-request');
+      // Load payment info and show payment modal
+      const { data: settings } = await apiFetch('/settings');
+      document.getElementById('pay-acct-name').textContent = settings.bankAccountName;
+      document.getElementById('pay-acct-num').textContent  = settings.bankAccountNumber;
+      document.getElementById('pay-bank-name').textContent = settings.bankName;
+      document.getElementById('pay-branch').textContent    = settings.branch;
+      document.getElementById('pay-ifsc').textContent      = settings.ifscCode;
+      document.getElementById('pay-upi').textContent       = settings.upiId || '—';
+      document.getElementById('pay-amount').textContent    = fmtMoney(data.totalAmount);
+      document.getElementById('pay-rental-id').textContent = data._id.slice(-8).toUpperCase();
+      document.getElementById('pay-notes').textContent     = settings.paymentNotes || '';
+      openModal('modal-payment');
+    } catch(err) { showToast(err.message, 'error'); }
+    finally { btn.disabled = false; spin.style.display = 'none'; }
+  }
+
+  async function confirmPayment() {
+    const btn  = document.getElementById('pay-confirm-btn');
+    const spin = document.getElementById('pay-spinner');
+    btn.disabled = true; spin.style.display = 'inline-block';
+    try {
+      await apiFetch(`/rentals/${currentRentalId}/payment-done`, { method: 'PUT' });
+      showToast('Payment confirmed! Awaiting staff approval.', 'success');
+      closeModal('modal-payment');
+      currentRentalId = null;
+      // Reload vehicles and go to my rentals
+      loadVehiclesData();
+      showTab('rentals');
+    } catch(err) { showToast(err.message, 'error'); }
+    finally { btn.disabled = false; spin.style.display = 'none'; }
+  }
+
+  async function cancelRentalRequest() {
+    if (currentRentalId) {
+      try {
+        await apiFetch(`/rentals/${currentRentalId}/customer-cancel`, { method: 'PUT' });
+        showToast('Rental request cancelled', 'info');
+        loadVehiclesData();
+      } catch(e) { /* ignore */ }
+      currentRentalId = null;
+    }
+    closeModal('modal-payment');
+  }
+
+  // ─── My Rentals ─────────────────────────────────
+  async function loadMyRentals() {
+    try {
+      const { data } = await apiFetch('/rentals/mine');
+      const active    = data.filter(r => r.status === 'active').length;
+      const completed = data.filter(r => r.status === 'completed').length;
+      const spent     = data.filter(r => !['cancelled','rejected'].includes(r.status)).reduce((s,r) => s + r.totalAmount, 0);
+      document.getElementById('rental-stats').innerHTML = `
+        <div class="stat-card"><div class="stat-icon orange">📋</div><div><div class="stat-value">${active}</div><div class="stat-label">Active Rentals</div></div></div>
+        <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-value">${completed}</div><div class="stat-label">Completed</div></div></div>
+      `;
+      document.getElementById('my-rentals-list').innerHTML = data.length ? data.map(r => `
+        <div class="card mb-2" style="margin-bottom:0.75rem">
+          <div style="display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap">
+            <span style="font-size:2.5rem">${vehicleIcon(r.vehicle?.type || 'car')}</span>
+            <div style="flex:1">
+              <div style="font-weight:700;font-size:1rem">${r.vehicle?.name || 'Vehicle'}</div>
+              <div style="font-size:0.8rem;color:var(--text-300)">${r.vehicle?.plate || ''}</div>
+              <div style="font-size:0.85rem;color:var(--text-200);margin-top:0.5rem">
+                📅 ${fmtDate(r.startDate)} → ${fmtDate(r.endDate)} (${r.totalDays} day${r.totalDays > 1 ? 's' : ''})
+              </div>
+              ${r.status === 'rejected' && r.rejectionReason
+                ? `<div class="text-xs" style="color:var(--danger);margin-top:4px">Reason: ${r.rejectionReason}</div>`
+                : ''}
+              ${r.status === 'pending_payment'
+                ? `<button class="btn btn-warning btn-sm mt-2" onclick="resumePayment('${r._id}', ${r.totalAmount})">💳 Resume Payment</button>
+                   <button class="btn btn-ghost btn-sm mt-2" onclick="customerCancel('${r._id}')">Cancel</button>`
+                : ''}
+              ${r.status === 'active'
+                ? `<button class="btn btn-danger btn-sm mt-2" onclick="openEarlyReturnModal('${encodeURIComponent(JSON.stringify(r))}')">🔙 Return Early</button>`
+                : ''}
+              ${r.status === 'completed' && !r.hasReviewed
+                ? `<button class="btn btn-primary btn-sm mt-2" onclick="openReviewModal('${r._id}')">⭐ Rate Vehicle</button>`
+                : ''}
+            </div>
+            <div style="text-align:right">
+              <div style="font-size:1.2rem;font-weight:800;color:var(--primary-light)">${fmtMoney(r.totalAmount)}</div>
+              ${r.refundAmount > 0 && r.refundStatus !== 'refunded' ? `<div class="text-xs text-success" style="margin-top:4px;font-weight:700">Refund Owed: ${fmtMoney(r.refundAmount)}</div>` : ''}
+              <div style="margin-top:0.35rem">${statusBadge(r.status)}</div>
+              ${r.requiresManagerApproval ? '<div class="badge badge-luxury mt-1">⭐ Luxury</div>' : ''}
+            </div>
+          </div>
+        </div>
+      `).join('') : '<div class="empty-state"><div class="empty-icon">📋</div><h3>No rentals yet</h3><p>Browse vehicles and request a rental.</p></div>';
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  async function resumePayment(rentalId, amount) {
+    currentRentalId = rentalId;
+    const { data: settings } = await apiFetch('/settings').catch(() => ({ data: {} }));
+    document.getElementById('pay-acct-name').textContent = settings.bankAccountName || '—';
+    document.getElementById('pay-acct-num').textContent  = settings.bankAccountNumber || '—';
+    document.getElementById('pay-bank-name').textContent = settings.bankName || '—';
+    document.getElementById('pay-branch').textContent    = settings.branch || '—';
+    document.getElementById('pay-ifsc').textContent      = settings.ifscCode || '—';
+    document.getElementById('pay-upi').textContent       = settings.upiId || '—';
+    document.getElementById('pay-amount').textContent    = fmtMoney(amount);
+    document.getElementById('pay-rental-id').textContent = rentalId.slice(-8).toUpperCase();
+    document.getElementById('pay-notes').textContent     = settings.paymentNotes || '';
+    openModal('modal-payment');
+  }
+
+  async function customerCancel(rentalId) {
+    if (!confirm('Cancel this rental request?')) return;
+    try {
+      await apiFetch(`/rentals/${rentalId}/customer-cancel`, { method: 'PUT' });
+      showToast('Request cancelled', 'info');
+      loadVehiclesData();
+      loadMyRentals();
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  function openEarlyReturnModal(rentalStr) {
+    const r = JSON.parse(decodeURIComponent(rentalStr));
+    const today = new Date();
+    const end = new Date(r.endDate); end.setHours(0,0,0,0);
+    const start = new Date(r.startDate); start.setHours(0,0,0,0);
+    const now = new Date(today); now.setHours(0,0,0,0);
+
+    const msPerDay = 86400000;
+    const daysLeft = Math.ceil((end - now) / msPerDay);
+    const daysUsed = Math.max(0, Math.ceil((now - start) / msPerDay));
+
+    let estRefund = 0;
+    if (daysLeft > 2) {
+      const chargeable = daysUsed + 1;
+      const newTotal = chargeable * r.vehicle.pricePerDay;
+      if (r.totalAmount > newTotal) estRefund = r.totalAmount - newTotal;
+    }
+
+    document.getElementById('er-rental-id').value = r._id;
+    document.getElementById('er-est-refund').textContent = fmtMoney(estRefund);
+    
+    document.getElementById('er-bank-form').style.display = estRefund > 0 ? 'block' : 'none';
+    if(estRefund > 0) {
+      ['er-acct-name','er-acct-num','er-bank','er-branch'].forEach(id => document.getElementById(id).required = true);
+    } else {
+      ['er-acct-name','er-acct-num','er-bank','er-branch'].forEach(id => document.getElementById(id).required = false);
+    }
+    openModal('modal-early-return');
+  }
+
+  async function submitEarlyReturn(e) {
+    e.preventDefault();
+    const rentalId = document.getElementById('er-rental-id').value;
+    const isBankFormVisible = document.getElementById('er-bank-form').style.display === 'block';
+    
+    const payload = {};
+    if (isBankFormVisible) {
+      payload.bankDetails = {
+        accountName: document.getElementById('er-acct-name').value,
+        accountNumber: document.getElementById('er-acct-num').value,
+        bankName: document.getElementById('er-bank').value,
+        branch: document.getElementById('er-branch').value
+      };
+    }
+
+    try {
+      await apiFetch(`/rentals/${rentalId}/early-return`, { 
+        method: 'PUT',
+        body: Object.keys(payload).length ? JSON.stringify(payload) : undefined
+      });
+      showToast('Vehicle returned early successfully', 'success');
+      closeModal('modal-early-return');
+      loadVehiclesData();
+      loadMyRentals();
+    } catch(err) { showToast(err.message, 'error'); }
+  }
+
+  // ─── Reviews ──────────────────────────────────────
+  let currentRating = 0;
+  document.getElementById('rev-stars').addEventListener('click', e => {
+    if(e.target.dataset.val) {
+      currentRating = parseInt(e.target.dataset.val);
+      document.getElementById('rev-rating').value = currentRating;
+      Array.from(document.getElementById('rev-stars').children).forEach((span, i) => {
+        span.style.color = (i < currentRating) ? 'var(--warning)' : 'var(--text-300)';
+      });
+    }
+  });
+
+  function openReviewModal(rentalId) {
+    document.getElementById('rev-rental-id').value = rentalId;
+    currentRating = 0;
+    document.getElementById('rev-rating').value = 0;
+    document.getElementById('rev-comment').value = '';
+    Array.from(document.getElementById('rev-stars').children).forEach(span => span.style.color = 'var(--text-300)');
+    openModal('modal-review');
+  }
+
+  async function submitReview(e) {
+    e.preventDefault();
+    const rating = parseInt(document.getElementById('rev-rating').value);
+    if(rating === 0) return showToast('Please select a star rating', 'error');
+    
+    try {
+      await apiFetch('/reviews', {
+        method: 'POST',
+        body: JSON.stringify({
+          rentalId: document.getElementById('rev-rental-id').value,
+          rating,
+          comment: document.getElementById('rev-comment').value
+        })
+      });
+      showToast('Review submitted!', 'success');
+      closeModal('modal-review');
+      loadMyRentals();
+    } catch(err) { showToast(err.message, 'error'); }
+  }
+
+  // ─── Inbox ──────────────────────────────────────
+  async function loadInbox() {
+    try {
+      const { data } = await apiFetch('/messages/inbox');
+      inboxData = data;
+      const unread = data.filter(m => !m.read).length;
+      const badge  = document.getElementById('unread-badge');
+      badge.textContent = unread; badge.style.display = unread > 0 ? 'inline' : 'none';
+      document.getElementById('inbox-list').innerHTML = data.length ? data.map(m => `
+        <div class="message-item ${m.read ? '' : 'unread'}" onclick="readMessage('${m._id}')">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div class="message-subject">${m.subject}${!m.read ? ' <span style="color:var(--accent);font-size:0.75rem">● New</span>' : ''}</div>
+            <span class="text-xs text-muted">${fmtDate(m.createdAt)}</span>
+          </div>
+          <div class="message-meta">From: <strong>${m.from?.name || '?'}</strong> (${m.from?.role || ''})</div>
+          <div class="message-preview">${m.body.substring(0,120)}${m.body.length > 120 ? '...' : ''}</div>
+        </div>
+      `).join('') : '<div class="empty-state"><div class="empty-icon">📥</div><h3>Inbox is empty</h3></div>';
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  async function readMessage(id) {
+    const msg = inboxData.find(m => m._id === id);
+    if (!msg) return;
+    document.getElementById('msg-modal-subject').textContent = msg.subject;
+    document.getElementById('msg-modal-meta').textContent    = `From: ${msg.from?.name || '?'} · ${fmtDate(msg.createdAt)}`;
+    document.getElementById('msg-modal-body').textContent    = msg.body;
+    openModal('modal-message');
+    if (!msg.read) {
+      await apiFetch('/messages/' + id + '/read', { method: 'PUT' }).catch(() => {});
+      msg.read = true;
+      setTimeout(loadInbox, 500);
+    }
+  }
+
+  async function markAllRead() {
+    const unread = inboxData.filter(m => !m.read);
+    await Promise.all(unread.map(m => apiFetch('/messages/' + m._id + '/read', { method: 'PUT' }).catch(() => {})));
+    showToast('All read', 'success'); loadInbox();
+  }
+
+  // ─── Init ────────────────────────────────────────
+  loadVehiclesData();
+  apiFetch('/messages/inbox').then(({ data }) => {
+    const unread = data.filter(m => !m.read).length;
+    if (unread > 0) {
+      const badge = document.getElementById('unread-badge');
+      badge.textContent = unread; badge.style.display = 'inline';
+    }
+  }).catch(() => {});
+</script>
+</body>
+</html>
